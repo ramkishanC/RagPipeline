@@ -1,0 +1,92 @@
+@inherits LayoutComponentBase
+
+<div class="auth-shell">
+    <div class="auth-shell__left">
+        <div class="auth-shell__brand-row">
+            <BrandMark Size="BrandMarkSize.Default" />
+            <span class="auth-shell__brand-name">RagPipeline</span>
+            <span class="brand-pill">Enterprise RAG</span>
+        </div>
+
+        <div class="pipeline-card">
+            <div class="pipeline-stage">
+                <span class="pipeline-stage__icon">
+                    <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" fill="none" /><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.4" fill="none" /></svg>
+                </span>
+                <div class="pipeline-stage__body">
+                    <div class="pipeline-stage__header">
+                        <span class="pipeline-stage__label">PDF</span>
+                        <span class="pipeline-stage__status pipeline-stage__status--ready">
+                            <span class="pipeline-stage__dot"></span> Ready
+                        </span>
+                    </div>
+                    <div class="pipeline-stage__title">Architecture_Spec.pdf</div>
+                    <span class="pipeline-stage__tag">48 chunks &bull; pgvector</span>
+                </div>
+            </div>
+
+            <div class="pipeline-connector"><span class="pipeline-connector__dot"></span></div>
+
+            <div class="pipeline-stage">
+                <span class="pipeline-stage__icon">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.4" fill="none" /><path d="M20 20l-4.3-4.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                </span>
+                <div class="pipeline-stage__body">
+                    <div class="pipeline-stage__title">What is the retry policy?</div>
+                    <span class="pipeline-stage__tag pipeline-stage__tag--accent">Rerank 96.2%</span>
+                </div>
+            </div>
+
+            <div class="pipeline-connector"><span class="pipeline-connector__dot"></span></div>
+
+            <div class="pipeline-stage">
+                <span class="pipeline-stage__icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-1.6-.4-3.1-1.1-4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" /><path d="M12 3v4M3 12h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                </span>
+                <div class="pipeline-stage__body">
+                    <p class="pipeline-stage__answer">
+                        The retry policy confirms exponential backoff with a 3-attempt limit<span class="pipeline-stage__citation">[1]</span>.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <ul class="capability-strip">
+            <li>
+                <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4" fill="none" /><circle cx="16" cy="8" r="3" stroke="currentColor" stroke-width="1.4" fill="none" /><path d="M2 20c0-3 2.7-5 6-5s6 2 6 5M12 20c0-3 2.7-5 6-5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" /></svg>
+                Multi-Tenant Isolation
+            </li>
+            <li>
+                <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6" stroke="currentColor" stroke-width="1.4" fill="none" /><path d="M19 19l-4.3-4.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                Hybrid + Reranked Search
+            </li>
+            <li>
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.4" fill="none" /><path d="M12 8v.01M11 11h1v5h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                Verifiable Citations
+            </li>
+        </ul>
+    </div>
+
+    <div class="auth-shell__right">
+        <div class="auth-shell__right-header">
+            @if (IsRegisterPage)
+            {
+                <span class="auth-shell__hint">Already have an account?</span>
+                <a class="btn btn-outline-light btn-sm" href="login">Sign in</a>
+            }
+            else
+            {
+                <span class="auth-shell__hint">New to RagPipeline?</span>
+                <a class="btn btn-outline-light btn-sm" href="register">Create Account</a>
+            }
+        </div>
+
+        <div class="auth-shell__right-body">
+            @Body
+        </div>
+
+        <div class="auth-shell__right-footer">
+            Protected by Keycloak &bull; Tenant-Isolated Storage
+        </div>
+    </div>
+</div>

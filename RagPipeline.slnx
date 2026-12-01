@@ -7,4 +7,5 @@
   <Project Path="RagPipeline.Application/RagPipeline.Application.csproj" />
   <Project Path="RagPipeline.Domain/RagPipeline.Domain.csproj" />
   <Project Path="RagPipeline.Infrastructure/RagPipeline.Infrastructure.csproj" />
+  <Project Path="RagPipeline.Web.UI/RagPipeline.Web.UI.csproj" Id="a5050182-f322-4666-b97a-5bf6cb8276da" />
 </Solution>
