@@ -1,10 +1,202 @@
-<span class="brand-mark brand-mark--@Size.ToString().ToLowerInvariant()">
-    <svg class="brand-mark__icon" viewBox="0 0 24 24" aria-hidden="true">
-        <line x1="6" y1="18" x2="12" y2="6" />
-        <line x1="12" y1="6" x2="18" y2="18" />
-        <line x1="6" y1="18" x2="18" y2="18" />
-        <circle cx="12" cy="6" r="2.1" />
-        <circle cx="6" cy="18" r="2.1" />
-        <circle cx="18" cy="18" r="2.1" />
-    </svg>
-</span>
+<div class="@RootCssClass" title="RagPipeline">
+    <div class="brand-icon-wrap">
+        <svg class="brand-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+                <!-- Tight crisp neon glow for cores & active nodes -->
+                <filter id="@GlowFilterId" x="-60%" y="-60%" width="220%" height="220%">
+                    <feGaussianBlur stdDeviation="1.3" result="blur" />
+                    <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+
+                <!-- Wide intense bloom for outer beam aura & hub flares -->
+                <filter id="@BloomFilterId" x="-80%" y="-80%" width="260%" height="260%">
+                    <feGaussianBlur stdDeviation="3.2" result="wideBlur" />
+                    <feGaussianBlur stdDeviation="1.2" result="tightBlur" />
+                    <feMerge>
+                        <feMergeNode in="wideBlur" />
+                        <feMergeNode in="tightBlur" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+
+                <linearGradient id="@CoreGradId" x1="8" y1="6" x2="31" y2="34" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#e0e7ff" />
+                    <stop offset="50%" stop-color="#ffffff" />
+                    <stop offset="100%" stop-color="#c7d2fe" />
+                </linearGradient>
+            </defs>
+
+            <!-- Dormant background edges -->
+            <g class="edges-dormant">
+                <line x1="20" y1="6" x2="32" y2="13" />
+                <line x1="32" y1="13" x2="31" y2="26" />
+                <line x1="8" y1="13" x2="9" y2="27" />
+            </g>
+
+            <!-- Static active vector graph edges -->
+            <g class="edges-active">
+                <line x1="20" y1="6" x2="8" y2="13" />
+                <line x1="8" y1="13" x2="20" y2="20" />
+                <line x1="20" y1="20" x2="31" y2="26" />
+                <line x1="8" y1="13" x2="20" y2="34" />
+                <line x1="20" y1="34" x2="31" y2="26" />
+            </g>
+
+            <!-- Dual-layer traveling energy beams (outer bloom + white-hot core) -->
+            <g class="signal-layer">
+                <path class="signal-aura beam-primary" pathLength="100" d="M20 6 L8 13 L20 20 L31 26" filter="url(#@BloomFilterId)" />
+                <path class="signal-core beam-primary" pathLength="100" d="M20 6 L8 13 L20 20 L31 26" stroke="url(#@CoreGradId)" filter="url(#@GlowFilterId)" />
+
+                <path class="signal-aura beam-secondary" pathLength="100" d="M8 13 L20 34 L31 26" filter="url(#@BloomFilterId)" />
+                <path class="signal-core beam-secondary" pathLength="100" d="M8 13 L20 34 L31 26" stroke="url(#@CoreGradId)" filter="url(#@GlowFilterId)" />
+            </g>
+
+            <!-- Expanding halo shockwaves on the primary hub nodes -->
+            <g class="hub-halos">
+                <circle class="halo-ring halo-n2" cx="8" cy="13" r="3.4" filter="url(#@BloomFilterId)" />
+                <circle class="halo-ring halo-n5" cx="31" cy="26" r="3.4" filter="url(#@BloomFilterId)" />
+            </g>
+
+            <!-- Dormant outer nodes (static) -->
+            <g class="nodes-dormant">
+                <circle cx="32" cy="13" r="2.3" />
+                <circle cx="9" cy="27" r="2.3" />
+            </g>
+
+            <!-- Active vector nodes (static; only the beam/halo/spark layers above animate) -->
+            <g class="nodes-active">
+                <circle cx="20" cy="6" r="2.6" filter="url(#@GlowFilterId)" />
+                <circle cx="8" cy="13" r="2.9" filter="url(#@BloomFilterId)" />
+                <circle cx="20" cy="20" r="2.6" filter="url(#@GlowFilterId)" />
+                <circle cx="20" cy="34" r="2.6" filter="url(#@GlowFilterId)" />
+                <circle cx="31" cy="26" r="2.9" filter="url(#@BloomFilterId)" />
+            </g>
+
+            <!-- Icon-local micro-sparks (Large / IsProcessing only — keeps the sidebar calm) -->
+            @if (ShowSparks)
+            {
+                <g class="sparks-layer" filter="url(#@GlowFilterId)">
+                    <circle class="spark s1" cx="12" cy="10" r="0.65" />
+                    <circle class="spark s2" cx="27" cy="22" r="0.6" />
+                    <circle class="spark s3" cx="34" cy="28" r="0.7" />
+                </g>
+            }
+        </svg>
+
+        @* ──────────────────────────────────────────────────────────────────────────
+           Pipeline overlay: the graph "grows" out of the icon into two node chains that
+           wrap the wordmark. Shares the icon's coordinate system (1 unit = icon/40), so
+           the hub bursts line up exactly with the icon's nodes. Pure CSS animation.
+           ────────────────────────────────────────────────────────────────────────── *@
+        @if (EffectiveShowPipeline)
+        {
+            <svg class="pipeline-fx" viewBox="@PipelineViewBox" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    @* userSpaceOnUse regions so filters also work on straight / zero-height shapes *@
+                    <filter id="@PlGlowId" filterUnits="userSpaceOnUse" x="-40" y="-44" width="270" height="124">
+                        <feGaussianBlur stdDeviation="0.9" result="b" />
+                        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                    </filter>
+                    <filter id="@PlBloomId" filterUnits="userSpaceOnUse" x="-40" y="-44" width="270" height="124">
+                        <feGaussianBlur stdDeviation="3" result="w" />
+                        <feGaussianBlur stdDeviation="1" result="t" />
+                        <feMerge><feMergeNode in="w" /><feMergeNode in="t" /><feMergeNode in="SourceGraphic" /></feMerge>
+                    </filter>
+                    <linearGradient id="@PlBeamGradId" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="170" y2="0">
+                        <stop offset="0%" stop-color="#a5b4fc" />
+                        <stop offset="45%" stop-color="#67e8f9" />
+                        <stop offset="100%" stop-color="#c4b5fd" />
+                    </linearGradient>
+                </defs>
+
+                @* 1 · Dormant chain edges that draw outward from the icon *@
+                <path class="pl-chain" pathLength="100" d="@UpperPath" style="--t:0.08" />
+                <path class="pl-chain" pathLength="100" d="@LowerPath" style="--t:0.10" />
+
+                @* 2 · Beams travelling along each chain (bloom + core), two passes per cycle *@
+                <path class="pl-beam pl-beam--aura" pathLength="100" d="@UpperPath" filter="url(#@PlBloomId)" style="--t:0.16" />
+                <path class="pl-beam pl-beam--core" pathLength="100" d="@UpperPath" stroke="url(#@PlBeamGradId)" filter="url(#@PlGlowId)" style="--t:0.16" />
+                <path class="pl-beam pl-beam--aura" pathLength="100" d="@LowerPath" filter="url(#@PlBloomId)" style="--t:0.22" />
+                <path class="pl-beam pl-beam--core" pathLength="100" d="@LowerPath" stroke="url(#@PlBeamGradId)" filter="url(#@PlGlowId)" style="--t:0.22" />
+
+                @* 3 · Sine pulse + swirl arcs *@
+                <path class="pl-wave" pathLength="100" d="@WavePath" filter="url(#@PlGlowId)" style="--t:0.46" />
+                @foreach (var swirl in Swirls)
+                {
+                    <path class="pl-swirl" pathLength="100" d="@swirl.Path" filter="url(#@PlGlowId)" style="--t:@F(swirl.T)" />
+                }
+
+                @* 4 · Chain nodes (pop in sequence as the chain draws out) *@
+                @for (var i = 1; i < UpperChain.Length; i++)
+                {
+                    <circle class="pl-node @(i == UpperChain.Length - 1 ? "pl-node--end" : null)" cx="@F(UpperChain[i].X)" cy="@F(UpperChain[i].Y)" r="2.7" style="--i:@i" />
+                }
+                @for (var i = 1; i < LowerChain.Length; i++)
+                {
+                    <circle class="pl-node" cx="@F(LowerChain[i].X)" cy="@F(LowerChain[i].Y)" r="2.7" style="--i:@i" />
+                }
+
+                @* 5 · Firework bursts *@
+                @foreach (var burst in Bursts)
+                {
+                    <g class="@("pl-burst pl-burst--" + burst.Tone)" transform="translate(@F(burst.X) @F(burst.Y))" style="--t:@F(burst.T)">
+                        @for (var p = 0; p < BurstParticles; p++)
+                        {
+                            var angle = p * (360.0 / BurstParticles) + (p % 2 == 0 ? 0 : 6);
+                            var dist = 16 + (p % 3) * 5;
+                            <line class="pl-spark" x1="0" y1="-2" x2="0" y2="-5.4" style="--a:@(F(angle))deg;--d:@(F(dist))px" />
+                        }
+                    </g>
+                }
+
+                @* 6 · Ambient dust (amber + indigo motes that twinkle late in the cycle) *@
+                @foreach (var mote in Dust)
+                {
+                    <circle class="pl-dust @(mote.Warm ? "pl-dust--warm" : null)" cx="@F(mote.X)" cy="@F(mote.Y)" r="@F(mote.R)" style="--t:@F(mote.T)" />
+                }
+            </svg>
+        }
+
+        @* Streaming accessories: waveform to the left, 4-point sparkle to the lower right *@
+        @if (IsProcessing)
+        {
+            <svg class="stream-fx stream-fx--wave" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+                <path d="M1 10 H4 L6 4 L9 16 L12 2 L15 18 L18 8 L20 10 H23" />
+            </svg>
+            <svg class="stream-fx stream-fx--star" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 1C12.8 8 16 11.2 23 12 16 12.8 12.8 16 12 23 11.2 16 8 12.8 1 12 8 11.2 11.2 8 12 1Z" />
+            </svg>
+        }
+    </div>
+
+    @if (EffectiveShowWordmark || EffectiveShowBadge)
+    {
+        <div class="brand-content">
+            @if (EffectiveShowWordmark)
+            {
+                <span class="brand-wordmark">RagPipeline</span>
+            }
+
+            @if (EffectiveShowBadge)
+            {
+                <span class="brand-badge">@EffectiveBadgeText</span>
+            }
+
+            <!-- Expanding energy wave + glowing dots sweeping across the text & badge -->
+            <div class="brand-text-fx" aria-hidden="true">
+                <span class="fx-wave"></span>
+                <span class="fx-dot d1"></span>
+                <span class="fx-dot d2"></span>
+                <span class="fx-dot d3"></span>
+                <span class="fx-dot d4"></span>
+                <span class="fx-dot d5"></span>
+                <span class="fx-dot d6"></span>
+                <span class="fx-dot d7"></span>
+                <span class="fx-dot d8"></span>
+            </div>
+        </div>
+    }
+</div>

@@ -1,6 +1,12 @@
 global using Microsoft.AspNetCore.Components;
 global using Microsoft.AspNetCore.Components.Authorization;
+global using Microsoft.AspNetCore.Components.Forms;
+global using Microsoft.AspNetCore.Components.Routing;
+global using Microsoft.AspNetCore.Components.Web;
+global using Microsoft.JSInterop;
+global using RagPipeline.Web.UI.Components.Shared;
 global using RagPipeline.Web.UI.DTOs.Auth;
+global using RagPipeline.Web.UI.DTOs.Common;
 global using RagPipeline.Web.UI.Enums;
 global using RagPipeline.Web.UI.Services;
 global using System.ComponentModel.DataAnnotations;

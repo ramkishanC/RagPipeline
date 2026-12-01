@@ -1,0 +1,29 @@
+@if (IsOpen)
+{
+    <div class="modal-backdrop" @onclick="HandleCancel">
+        <div class="modal-panel" @onclick:stopPropagation="true">
+            <div class="modal-panel__header @(IsDangerous ? "modal-panel__header--danger" : "")">
+                <h2>@Title</h2>
+                <button type="button" class="modal-panel__close" @onclick="HandleCancel" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-panel__body">
+                @ChildContent
+            </div>
+
+            <div class="modal-panel__footer">
+                <button type="button" class="btn-ghost-outline" disabled="@IsBusy" @onclick="HandleCancel">@CancelText</button>
+                <button type="button" class="@(IsDangerous ? "btn-danger" : "btn btn-primary")" disabled="@IsBusy" @onclick="HandleConfirm">
+                    @if (IsBusy)
+                    {
+                        <LoadingSpinner Text="@BusyText" />
+                    }
+                    else
+                    {
+                        <span>@ConfirmText</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}

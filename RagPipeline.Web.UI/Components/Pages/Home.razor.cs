@@ -2,11 +2,9 @@ namespace RagPipeline.Web.UI.Components.Pages
 {
     public partial class Home
     {
-        private string? _username;
-
         protected override Task OnAuthenticatedInitializedAsync()
         {
-            _username = CurrentUser.FindFirst("preferred_username")?.Value;
+            Navigation.NavigateTo("/knowledge-bases", replace: true);
             return Task.CompletedTask;
         }
     }

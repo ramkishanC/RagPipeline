@@ -26,22 +26,6 @@
     left: 3.5rem;
 }
 
-.auth-shell__brand-name {
-    font-size: 1.3rem;
-    font-weight: 700;
-    color: var(--brand-text);
-}
-
-.brand-pill {
-    font-size: 0.72rem;
-    font-weight: 600;
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
-    background: rgba(99, 102, 241, 0.15);
-    border: 1px solid rgba(99, 102, 241, 0.4);
-    color: #a5b4fc;
-}
-
 .pipeline-card {
     display: flex;
     flex-direction: column;

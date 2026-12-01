@@ -23,7 +23,7 @@ namespace RagPipeline.Web.UI.Components.Pages
             var state = await AuthStateProvider.GetAuthenticationStateAsync();
             if (state.User.Identity?.IsAuthenticated == true)
             {
-                Navigation.NavigateTo("/", replace: true);
+                Navigation.NavigateTo("/knowledge-bases", replace: true);
             }
         }
 

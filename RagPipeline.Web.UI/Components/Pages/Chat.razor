@@ -1,5 +1,26 @@
-﻿<h3>Chat</h3>
+﻿@page "/knowledge-bases/{KbId:guid}/chat"
+@inherits AuthenticatedPageBase
 
-@code {
+<PageTitle>Chat Workspace</PageTitle>
 
+@if (_notFound)
+{
+    <div class="hub-page">
+        <AlertMessage Variant="AlertVariant.Error" Message="This knowledge base doesn't exist or you don't have access to it." />
+        <a class="btn btn-primary" href="knowledge-bases">Back to Knowledge Bases</a>
+    </div>
+}
+else if (_isLoading)
+{
+    <div class="hub-page">
+        <LoadingSpinner Inline="false" Text="Loading knowledge base..." />
+    </div>
+}
+else
+{
+    <div class="hub-page">
+        <h1 class="hub-header__title">Chat Workspace</h1>
+        <p class="hub-header__subtitle">@_knowledgeBaseName &mdash; ask questions and get cited answers.</p>
+        <p class="table-card__state-copy">The streaming chat workspace is coming next.</p>
+    </div>
 }

@@ -28,14 +28,19 @@ namespace RagPipeline.Infrastructure.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
-        public async Task<List<Document>> GetAllByKnowledgeBaseIdAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)
+        public async Task<List<(Document Document, int ChunkCount)>> GetAllByKnowledgeBaseIdAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)
         {
-            return await _dbContext.Documents
-                .Include(x => x.Chunks)
+            // Projects the chunk count as a correlated COUNT(*) instead of .Include(x => x.Chunks),
+            // which would otherwise pull every chunk's full text and pgvector embedding into memory
+            // on every call — wasteful for a list endpoint that's polled every few seconds.
+            var rows = await _dbContext.Documents
                 .AsNoTracking()
                 .Where(x => x.KnowledgeBaseId == knowledgeBaseId)
                 .OrderByDescending(x => x.CreatedAt)
+                .Select(x => new { Document = x, ChunkCount = x.Chunks.Count })
                 .ToListAsync(cancellationToken);
+
+            return rows.Select(r => (r.Document, r.ChunkCount)).ToList();
         }
 
         public async Task<bool> KnowledgeBaseExistsAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)

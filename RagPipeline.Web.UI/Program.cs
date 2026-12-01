@@ -31,6 +31,10 @@ namespace RagPipeline.Web.UI
             builder.Services.AddScoped<TokenAuthenticationStateProvider>();
             builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<TokenAuthenticationStateProvider>());
             builder.Services.AddScoped<KeycloakAuthService>();
+            builder.Services.AddScoped<SidebarState>();
+            builder.Services.AddScoped<WorkspaceShellState>();
+            builder.Services.AddScoped<KnowledgeBaseApiClient>();
+            builder.Services.AddScoped<DocumentApiClient>();
 
             var app = builder.Build();
 

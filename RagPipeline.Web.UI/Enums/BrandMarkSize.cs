@@ -3,7 +3,7 @@ namespace RagPipeline.Web.UI.Enums
     public enum BrandMarkSize
     {
         Small,
-        Default,
+        Medium,
         Large
     }
 }

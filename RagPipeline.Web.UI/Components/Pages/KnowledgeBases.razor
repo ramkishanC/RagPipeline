@@ -1,5 +1,190 @@
-﻿<h3>KnowledgeBases</h3>
+﻿@page "/knowledge-bases"
+@inherits AuthenticatedPageBase
 
-@code {
+<PageTitle>Knowledge Base Hub</PageTitle>
 
+<div class="hub-page">
+    <div class="hub-header">
+        <div>
+            <h1 class="hub-header__title">Knowledge Base Hub</h1>
+            <p class="hub-header__subtitle">Create and manage tenant-isolated vector domains for your documents.</p>
+        </div>
+
+        <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">
+            <span class="hub-header__cta-icon">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            </span>
+            Add Knowledge Base
+        </button>
+    </div>
+
+    <AlertMessage Variant="AlertVariant.Error" Message="@_loadError" />
+
+    <div class="kpi-row">
+        <div class="kpi-card">
+            <span class="kpi-card__icon kpi-card__icon--indigo">
+                <svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7" ry="2.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 5.5V18c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 11.8c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            </span>
+            <div>
+                <span class="kpi-card__label">Total Domains</span>
+                <span class="kpi-card__value">@_knowledgeBases.Count</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <span class="kpi-card__icon kpi-card__icon--emerald">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+            </span>
+            <div>
+                <span class="kpi-card__label">Tenant Isolation</span>
+                <span class="kpi-card__value kpi-card__value--emerald">Active</span>
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <span class="kpi-card__icon kpi-card__icon--indigo">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5" /><rect x="4" y="14" width="16" height="6" rx="1.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            </span>
+            <div>
+                <span class="kpi-card__label">Vector Engine</span>
+                <span class="kpi-card__value">pgvector</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="table-card__toolbar">
+            <div class="input-icon-field table-card__search">
+                <span class="input-icon-field__icon">
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.6" /><path d="M20 20l-4.3-4.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                </span>
+                <input class="form-control input-icon-field__input input-icon-field__input--with-trailing" placeholder="Search knowledge bases..." value="@_searchTerm" @oninput="OnSearchInput" />
+                @if (!string.IsNullOrWhiteSpace(_searchTerm))
+                {
+                    <button type="button" class="input-icon-field__trailing" @onclick="ClearSearch" aria-label="Clear search">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                    </button>
+                }
+            </div>
+
+            <span class="table-card__count">@FilteredKnowledgeBases.Count domains</span>
+        </div>
+
+        @if (_isLoading)
+        {
+            <div class="table-card__state">
+                <LoadingSpinner Inline="false" Text="Loading knowledge bases..." />
+            </div>
+        }
+        else if (_knowledgeBases.Count == 0)
+        {
+            <div class="table-card__state">
+                <p class="table-card__state-title">No knowledge bases yet</p>
+                <p class="table-card__state-copy">Create a knowledge base to start uploading documents and chatting with them.</p>
+                <button type="button" class="btn btn-primary" @onclick="OpenCreateModal">+ Create Your First Knowledge Base</button>
+            </div>
+        }
+        else if (FilteredKnowledgeBases.Count == 0)
+        {
+            <div class="table-card__state">
+                <p class="table-card__state-copy">No domains match "@_searchTerm"</p>
+                <button type="button" class="btn btn-link" @onclick="ClearSearch">Clear filter</button>
+            </div>
+        }
+        else
+        {
+            <table class="kb-table">
+                <thead>
+                    <tr>
+                        <th class="kb-table__col-name">Knowledge Base</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th class="kb-table__col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var kb in FilteredKnowledgeBases)
+                    {
+                        <tr>
+                            <td>
+                                <div class="kb-table__name-cell">
+                                    <span class="kb-table__folder-icon">
+                                        <svg viewBox="0 0 24 24" fill="none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                                    </span>
+                                    <div class="kb-table__name-text">
+                                        <span class="kb-table__name">@kb.Name</span>
+                                        <button type="button" class="kb-table__id" title="Copy full ID" @onclick="() => CopyIdAsync(kb.Id)">
+                                            kb-@FormatId(kb.Id)
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-pill status-pill--online">
+                                    <span class="status-pill__dot"></span> Online
+                                </span>
+                            </td>
+                            <td class="kb-table__created">@kb.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</td>
+                            <td>
+                                <div class="kb-table__actions">
+                                    <button type="button" class="btn-ghost-outline" @onclick="() => OpenDocuments(kb.Id)">Docs</button>
+                                    <button type="button" class="btn-soft-indigo" @onclick="() => OpenChat(kb.Id)">Chat</button>
+                                    <button type="button" class="btn-icon-danger" title="Delete" @onclick="() => RequestDelete(kb)">
+                                        <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@if (_showCreateModal)
+{
+    <div class="modal-backdrop" @onclick="CloseCreateModal">
+        <div class="modal-panel" @onclick:stopPropagation="true">
+            <div class="modal-panel__header">
+                <h2>Create Knowledge Base</h2>
+                <button type="button" class="modal-panel__close" @onclick="CloseCreateModal" aria-label="Close">&times;</button>
+            </div>
+
+            <div class="modal-panel__body">
+                <AlertMessage Variant="AlertVariant.Error" Message="@_createError" />
+
+                <label class="form-label" for="kbName">Name</label>
+                <input id="kbName" class="form-control" placeholder="Engineering Docs" @bind="_createName" @bind:event="oninput" autofocus />
+            </div>
+
+            <div class="modal-panel__footer">
+                <button type="button" class="btn-ghost-outline" disabled="@_isCreating" @onclick="CloseCreateModal">Cancel</button>
+                <button type="button" class="btn btn-primary" disabled="@_isCreating" @onclick="HandleCreateAsync">
+                    @if (_isCreating)
+                    {
+                        <LoadingSpinner Text="Creating..." />
+                    }
+                    else
+                    {
+                        <span>Create Domain</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
 }
+
+<ConfirmModal IsOpen="@(_pendingDelete is not null)"
+              Title="Delete Knowledge Base"
+              ConfirmText="Delete Permanently"
+              BusyText="Deleting..."
+              IsBusy="@_isDeleting"
+              OnConfirm="ConfirmDeleteAsync"
+              OnCancel="CancelDelete">
+    <AlertMessage Variant="AlertVariant.Error" Message="@_deleteError" />
+    <p>
+        Deleting <strong>@_pendingDelete?.Name</strong> permanently removes the domain, all uploaded documents,
+        vector chunks, and chat history. This action cannot be undone.
+    </p>
+</ConfirmModal>

@@ -1,0 +1,18 @@
+<span class="status-pill @Display.CssClass" role="status">
+    @if (Display.ShowSpinner)
+    {
+        <span class="spinner-border spinner-border-sm status-pill__mini-spinner" aria-hidden="true"></span>
+    }
+    else
+    {
+        <span class="status-pill__dot"></span>
+    }
+    @Display.Label
+</span>
+
+@if (IsFailed)
+{
+    <button type="button" class="status-pill__info" title="@ErrorMessage" @onclick="HandleInfoClick" aria-label="Show error detail">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" /><path d="M12 8v.01M11 11h1v5h1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+    </button>
+}

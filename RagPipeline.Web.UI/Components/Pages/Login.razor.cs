@@ -62,14 +62,14 @@ namespace RagPipeline.Web.UI.Components.Pages
         {
             if (string.IsNullOrWhiteSpace(ReturnUrl))
             {
-                return "/";
+                return "/knowledge-bases";
             }
 
             // Only allow relative, in-app paths — a crafted absolute/protocol-relative
             // returnUrl would otherwise be an open-redirect vector.
             if (ReturnUrl.Contains("://", StringComparison.Ordinal) || ReturnUrl.StartsWith("//", StringComparison.Ordinal))
             {
-                return "/";
+                return "/knowledge-bases";
             }
 
             return ReturnUrl.StartsWith('/') ? ReturnUrl : $"/{ReturnUrl}";

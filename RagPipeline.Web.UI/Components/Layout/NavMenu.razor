@@ -1,45 +1,105 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand d-flex align-items-center gap-2" href="">
-            <BrandMark Size="BrandMarkSize.Small" />
-            <span>RagPipeline</span>
+﻿@if (SidebarState.IsMobileOpen)
+{
+    <div class="side-nav-backdrop" @onclick="() => SidebarState.CloseMobile()"></div>
+}
+
+<nav class="side-nav @(SidebarState.IsCollapsed ? "side-nav--collapsed" : "") @(SidebarState.IsMobileOpen ? "side-nav--mobile-open" : "")">
+    <div class="side-nav__brand">
+        <a class="side-nav__brand-link" href="">
+            <BrandMark Size="@(SidebarState.IsCollapsed ? BrandMarkSize.Small : BrandMarkSize.Medium)" IsProcessing="@ShellState.IsEngineBusy" />
         </a>
+        <button type="button" class="side-nav__collapse-toggle" @onclick="ToggleCollapse" title="@(SidebarState.IsCollapsed ? "Expand sidebar" : "Collapse sidebar")">
+            @if (SidebarState.IsCollapsed)
+            {
+                <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            }
+            else
+            {
+                <svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            }
+        </button>
     </div>
-</div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+    <div class="side-nav__body">
+        @if (!SidebarState.IsCollapsed)
+        {
+            <span class="side-nav__section-label">Platform</span>
+        }
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+        <NavLink class="side-nav__link" href="knowledge-bases" title="Knowledge Bases">
+            <span class="side-nav__link-icon">
+                <svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7" ry="2.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 5.5V18c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5.5" stroke="currentColor" stroke-width="1.5" /><path d="M5 11.8c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" stroke="currentColor" stroke-width="1.5" /></svg>
+            </span>
+            @if (!SidebarState.IsCollapsed)
+            {
+                <span>Knowledge Bases</span>
+            }
+        </NavLink>
+
+        <span class="side-nav__link side-nav__link--disabled" title="Observability (coming soon)">
+            <span class="side-nav__link-icon">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2-7 4 14 2-7h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
+            @if (!SidebarState.IsCollapsed)
+            {
+                <span>Observability</span>
+                <span class="side-nav__soon-tag">Soon</span>
+            }
+        </span>
+
+        @if (ShellState.ActiveKnowledgeBaseId is { } kbId)
+        {
+            <div class="side-nav__divider"></div>
+
+            @if (!SidebarState.IsCollapsed)
+            {
+                <span class="side-nav__section-label">Active Domain</span>
+
+                <div class="side-nav__domain-pill" title="@ShellState.ActiveKnowledgeBaseName">
+                    <span class="side-nav__domain-dot"></span>
+                    <span class="side-nav__domain-name">@ShellState.ActiveKnowledgeBaseName</span>
+                </div>
+            }
+
+            <NavLink class="side-nav__link side-nav__link--sub" href="@($"knowledge-bases/{kbId}/documents")" title="Document Studio">
+                <span class="side-nav__link-icon">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" /></svg>
+                </span>
+                @if (!SidebarState.IsCollapsed)
+                {
+                    <span>Document Studio</span>
+                }
             </NavLink>
-        </div>
 
-        <AuthorizeView>
-            <Authorized>
-                <div class="nav-item px-3">
-                    <span class="nav-link">Signed in as @context.User.FindFirst("preferred_username")?.Value</span>
-                </div>
-                <div class="nav-item px-3">
-                    <button type="button" class="nav-link btn btn-link text-start w-100" @onclick="LogoutAsync">
-                        Logout
-                    </button>
-                </div>
-            </Authorized>
-            <NotAuthorized>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="login">
-                        Login
-                    </NavLink>
-                </div>
-                <div class="nav-item px-3">
-                    <NavLink class="nav-link" href="register">
-                        Register
-                    </NavLink>
-                </div>
-            </NotAuthorized>
-        </AuthorizeView>
-    </nav>
-</div>
+            <NavLink class="side-nav__link side-nav__link--sub" href="@($"knowledge-bases/{kbId}/chat")" title="Chat Workspace">
+                <span class="side-nav__link-icon">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v10H9l-4 4V5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                </span>
+                @if (!SidebarState.IsCollapsed)
+                {
+                    <span>Chat Workspace</span>
+                }
+            </NavLink>
+        }
+    </div>
+
+    <div class="side-nav__footer">
+        <span class="side-nav__avatar">@_initials</span>
+
+        @if (!SidebarState.IsCollapsed)
+        {
+            <div class="side-nav__user">
+                <span class="side-nav__user-name" title="@_displayName">@_displayName</span>
+                @if (!string.IsNullOrWhiteSpace(_email))
+                {
+                    <span class="side-nav__user-email" title="@_email">@_email</span>
+                }
+                <span class="side-nav__tenant-pill">Tenant: Active</span>
+            </div>
+        }
+
+        <button type="button" class="side-nav__signout" @onclick="LogoutAsync" title="Sign out">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path d="M16 17l5-5-5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path d="M21 12H9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+    </div>
+</nav>

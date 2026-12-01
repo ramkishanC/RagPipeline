@@ -1,5 +1,218 @@
-﻿<h3>Documents</h3>
+﻿@page "/knowledge-bases/{KbId:guid}/documents"
+@inherits AuthenticatedPageBase
+@using RagPipeline.Application.DTOs.Documents
 
-@code {
+<PageTitle>Document Studio</PageTitle>
 
+@if (_notFound)
+{
+    <div class="doc-studio-page">
+        <AlertMessage Variant="AlertVariant.Error" Message="This knowledge base doesn't exist or you don't have access to it." />
+        <a class="btn btn-primary" href="knowledge-bases">Back to Knowledge Bases</a>
+    </div>
 }
+else if (_isLoading)
+{
+    <div class="doc-studio-page">
+        <LoadingSpinner Inline="false" Text="Loading knowledge base..." />
+    </div>
+}
+else
+{
+    <div class="doc-studio-page">
+        <div class="doc-studio-header">
+            <div class="doc-studio-header__left">
+                <a class="btn-ghost-outline doc-studio-header__back" href="knowledge-bases">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    Hub
+                </a>
+                <h1 class="doc-studio-header__title">@_knowledgeBaseName</h1>
+                <button type="button" class="doc-studio-header__id" title="Copy full ID" @onclick="() => CopyIdAsync(KbId)">
+                    kb-@FormatId(KbId)
+                </button>
+            </div>
+
+            <div class="doc-studio-header__right">
+                <button type="button" class="btn btn-primary" @onclick="OpenChat">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M4 5h16v10H9l-4 4V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /></svg>
+                    Open Chat
+                </button>
+            </div>
+        </div>
+
+        <div class="doc-studio-grid">
+            <div class="doc-panel doc-panel--upload">
+                <h2 class="doc-panel__title">Upload &amp; Metadata</h2>
+
+                <div class="dropzone @(_isDragOver ? "dropzone--active" : "")"
+                     @ondragenter="OnDragOver" @ondragover="OnDragOver" @ondragover:preventDefault="true"
+                     @ondragleave="OnDragLeave" @ondrop="OnDragLeave">
+                    <InputFile OnChange="OnFileSelected" accept=".pdf,.txt,.md" class="dropzone__input" />
+                    <svg viewBox="0 0 24 24" fill="none" class="dropzone__icon"><path d="M12 16V4m0 0 4 4m-4-4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                    <p class="dropzone__prompt">Drop PDF, TXT, or MD here</p>
+                    <p class="dropzone__hint">or click to browse &bull; Max 10 MB</p>
+                </div>
+
+                @if (_stagedFile is not null)
+                {
+                    var ext = ExtensionBadge(_stagedFile.Name);
+                    <div class="staged-file">
+                        <span class="ext-badge @ext.CssClass">@ext.Label</span>
+                        <div class="staged-file__info">
+                            <span class="staged-file__name" title="@_stagedFile.Name">@_stagedFile.Name</span>
+                            <span class="staged-file__size">@FormatSize(_stagedFile.Size)</span>
+                        </div>
+                        <button type="button" class="staged-file__remove" @onclick="RemoveStagedFile" aria-label="Remove file">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                        </button>
+                    </div>
+                }
+
+                <div class="doc-field">
+                    <label class="form-label" for="category">Category (optional)</label>
+                    <input id="category" class="form-control" placeholder="Architecture, HR, Runbooks" @bind="_category" @bind:event="oninput" />
+                </div>
+
+                <div class="doc-field">
+                    <label class="form-label" for="tagInput">Tags (optional)</label>
+                    <div class="tag-input">
+                        @foreach (var tag in _tags)
+                        {
+                            <span class="tag-pill">
+                                @tag
+                                <button type="button" @onclick="() => RemoveTag(tag)" aria-label="Remove tag">&times;</button>
+                            </span>
+                        }
+                        <input id="tagInput" class="tag-input__field" placeholder="Add tag..." value="@_tagInput"
+                               @oninput="OnTagInputChanged" @onkeydown="OnTagInputKeyDown" />
+                    </div>
+                </div>
+
+                <AlertMessage Variant="AlertVariant.Error" Message="@_uploadError" />
+
+                <button type="button" class="btn btn-primary doc-panel__submit" disabled="@(_isUploading || _stagedFile is null)" @onclick="HandleUploadAsync">
+                    @if (_isUploading)
+                    {
+                        <LoadingSpinner Text="Uploading &amp; Queueing..." />
+                    }
+                    else
+                    {
+                        <span>Ingest to Pipeline</span>
+                    }
+                </button>
+            </div>
+
+            <div class="doc-panel doc-panel--pipeline">
+                <div class="doc-panel__header">
+                    <h2 class="doc-panel__title">Ingestion Pipeline <span class="doc-panel__count">@_documents.Count files</span></h2>
+
+                    <div class="doc-panel__header-actions">
+                        @if (HasActiveDocuments)
+                        {
+                            <span class="status-pill status-pill--processing doc-panel__live-pill">
+                                <span class="status-pill__dot status-pill__dot--pulse"></span> Live Polling Active
+                            </span>
+                        }
+                        <button type="button" class="btn-icon-danger doc-panel__refresh" title="Refresh" @onclick="RefreshAsync">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M20 11A8 8 0 1 0 18.5 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M20 5v6h-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <AlertMessage Variant="AlertVariant.Error" Message="@_loadError" />
+
+                @if (_documents.Count == 0)
+                {
+                    <div class="table-card__state">
+                        <p class="table-card__state-title">No documents indexed yet</p>
+                        <p class="table-card__state-copy">Use the Upload &amp; Metadata panel on the left to add your first document.</p>
+                    </div>
+                }
+                else
+                {
+                    <table class="doc-table">
+                        <thead>
+                            <tr>
+                                <th class="doc-table__col-name">File Name</th>
+                                <th>Size</th>
+                                <th>Metadata</th>
+                                <th>Status</th>
+                                <th class="doc-table__col-chunks">Chunks</th>
+                                <th class="doc-table__col-actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var document in _documents)
+                            {
+                                var ext = ExtensionBadge(document.FileName);
+                                <tr>
+                                    <td>
+                                        <div class="doc-table__name-cell">
+                                            <span class="ext-badge @ext.CssClass">@ext.Label</span>
+                                            <span class="doc-table__name" title="@document.FileName">@document.FileName</span>
+                                        </div>
+                                    </td>
+                                    <td class="doc-table__size">@FormatSize(document.FileSize)</td>
+                                    <td>
+                                        <div class="doc-table__metadata">
+                                            @if (!string.IsNullOrWhiteSpace(document.Category))
+                                            {
+                                                <span class="doc-table__category">@document.Category</span>
+                                            }
+                                            @if (document.Tags.Count > 0)
+                                            {
+                                                <div class="doc-table__tags">
+                                                    @foreach (var tag in document.Tags)
+                                                    {
+                                                        <span class="tag-pill tag-pill--static">@tag</span>
+                                                    }
+                                                </div>
+                                            }
+                                            @if (string.IsNullOrWhiteSpace(document.Category) && document.Tags.Count == 0)
+                                            {
+                                                <span class="doc-table__metadata-empty">--</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <DocumentStatusBadge Status="@document.Status" ErrorMessage="@document.ErrorMessage"
+                                                              OnToggleDetail="() => ToggleErrorDetail(document.Id)" />
+                                    </td>
+                                    <td class="doc-table__chunks">
+                                        @(document.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase) ? document.ChunkCount.ToString() : "--")
+                                    </td>
+                                    <td>
+                                        <div class="doc-table__actions">
+                                            <button type="button" class="btn-icon-danger" title="Delete" @onclick="() => RequestDelete(document)">
+                                                <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                @if (_expandedErrorDocId == document.Id && !string.IsNullOrWhiteSpace(document.ErrorMessage))
+                                {
+                                    <tr class="doc-table__error-row">
+                                        <td colspan="6">@document.ErrorMessage</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmModal IsOpen="@(_pendingDelete is not null)"
+              Title="Delete Document"
+              ConfirmText="Delete Permanently"
+              BusyText="Deleting..."
+              IsBusy="@_isDeleting"
+              OnConfirm="ConfirmDeleteAsync"
+              OnCancel="CancelDelete">
+    <AlertMessage Variant="AlertVariant.Error" Message="@_deleteError" />
+    <p>
+        Delete <strong>@_pendingDelete?.FileName</strong>? All associated pgvector chunks will be permanently removed.
+    </p>
+</ConfirmModal>
