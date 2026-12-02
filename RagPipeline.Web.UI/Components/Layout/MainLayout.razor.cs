@@ -85,6 +85,11 @@ namespace RagPipeline.Web.UI.Components.Layout
             var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].Trim('/');
             var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
+            if (segments.Length >= 2 && segments[0].Equals("admin", StringComparison.OrdinalIgnoreCase) && segments[1].Equals("observability", StringComparison.OrdinalIgnoreCase))
+            {
+                return [("Observability & Telemetry", null)];
+            }
+
             var crumbs = new List<(string Label, string? Href)> { ("Knowledge Bases", "knowledge-bases") };
 
             if (segments.Length >= 3 && segments[0].Equals("knowledge-bases", StringComparison.OrdinalIgnoreCase))

@@ -1,0 +1,202 @@
+@page "/admin/observability"
+@inherits AuthenticatedPageBase
+
+<PageTitle>Observability &amp; Telemetry</PageTitle>
+
+<div class="obs-page">
+    @if (_isLoading)
+    {
+        <LoadingSpinner Inline="false" Text="Loading telemetry..." />
+    }
+    else if (_knowledgeBases.Count == 0)
+    {
+        <div class="obs-empty">
+            <p class="obs-empty__title">No knowledge bases yet</p>
+            <p class="obs-empty__copy">Create a knowledge base and run a few queries to see telemetry here.</p>
+            <a class="btn btn-primary" href="knowledge-bases">Go to Knowledge Bases</a>
+        </div>
+    }
+    else
+    {
+        <div class="obs-header">
+            <div class="obs-header__left">
+                <h1 class="obs-header__title">Observability &amp; Telemetry</h1>
+                <p class="obs-header__subtitle">Monitor RAG pipeline latency, citation verification, and query audit logs.</p>
+            </div>
+
+            <div class="obs-header__right">
+                <select class="form-control obs-kb-select" value="@_selectedKbId" @onchange="OnKnowledgeBaseChanged" title="@SelectedKbName">
+                    @foreach (var kb in _knowledgeBases)
+                    {
+                        <option value="@kb.Id">@kb.Name</option>
+                    }
+                </select>
+
+                <div class="obs-range-toggle">
+                    <button type="button" class="obs-range-toggle__pill @(_selectedRange == TimeRange.TwentyFourHours ? "obs-range-toggle__pill--active" : "")" @onclick="() => SetRangeAsync(TimeRange.TwentyFourHours)">24h</button>
+                    <button type="button" class="obs-range-toggle__pill @(_selectedRange == TimeRange.SevenDays ? "obs-range-toggle__pill--active" : "")" @onclick="() => SetRangeAsync(TimeRange.SevenDays)">7d</button>
+                    <button type="button" class="obs-range-toggle__pill @(_selectedRange == TimeRange.ThirtyDays ? "obs-range-toggle__pill--active" : "")" @onclick="() => SetRangeAsync(TimeRange.ThirtyDays)">30d</button>
+                </div>
+
+                <button type="button" class="btn-icon-outline obs-refresh-btn" title="Refresh" disabled="@_isRefreshing" @onclick="RefreshAsync">
+                    <svg class="@(_isRefreshing ? "obs-refresh-btn__icon--spinning" : "")" viewBox="0 0 24 24" fill="none"><path d="M20 11A8 8 0 1 0 18.5 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M20 5v6h-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+            </div>
+        </div>
+
+        <AlertMessage Variant="AlertVariant.Error" Message="@_loadError" />
+
+        @if (_dashboard is { } dashboard)
+        {
+            <div class="obs-kpi-grid">
+                <div class="obs-kpi-card">
+                    <span class="obs-kpi-card__label">Total Queries</span>
+                    <span class="obs-kpi-card__value">@dashboard.TotalQueries.ToString("#,##0")</span>
+                </div>
+
+                <div class="obs-kpi-card">
+                    <span class="obs-kpi-card__label">Avg Total Latency</span>
+                    <span class="obs-kpi-card__value">@FormatSeconds(dashboard.AvgTotalLatencyMs)</span>
+                </div>
+
+                <div class="obs-kpi-card">
+                    <span class="obs-kpi-card__label">Citation Validity</span>
+                    <span class="obs-kpi-card__value @(dashboard.CitationValidityRate >= 0.9 ? "obs-kpi-card__value--emerald" : "obs-kpi-card__value--amber")">@FormatPercent(dashboard.CitationValidityRate)</span>
+                </div>
+
+                <div class="obs-kpi-card">
+                    <span class="obs-kpi-card__label">No-Answer Rate</span>
+                    <span class="obs-kpi-card__value obs-kpi-card__value--amber">@FormatPercent(dashboard.NoAnswerRate)</span>
+                </div>
+            </div>
+
+            <div class="obs-card obs-latency-card">
+                <div class="obs-card__header">
+                    <h2 class="obs-card__title">Average Pipeline Latency Breakdown</h2>
+                    <span class="obs-latency-card__total">Total: @FormatMs(dashboard.AvgTotalLatencyMs)</span>
+                </div>
+
+                <div class="obs-latency-bar">
+                    <div class="obs-latency-bar__segment obs-latency-bar__segment--rewrite" style="width: @(LatencySegmentPercent(dashboard.AvgRewriteLatencyMs, dashboard.AvgTotalLatencyMs))%"></div>
+                    <div class="obs-latency-bar__segment obs-latency-bar__segment--retrieval" style="width: @(LatencySegmentPercent(dashboard.AvgRetrievalLatencyMs, dashboard.AvgTotalLatencyMs))%"></div>
+                    <div class="obs-latency-bar__segment obs-latency-bar__segment--llm" style="width: @(LatencySegmentPercent(dashboard.AvgLlmLatencyMs, dashboard.AvgTotalLatencyMs))%"></div>
+                </div>
+
+                <div class="obs-latency-legend">
+                    <span class="obs-latency-legend__item"><span class="obs-latency-legend__dot obs-latency-legend__dot--rewrite"></span>Rewrite: @FormatMs(dashboard.AvgRewriteLatencyMs) (@FormatPercent(LatencySegmentPercent(dashboard.AvgRewriteLatencyMs, dashboard.AvgTotalLatencyMs) / 100.0))</span>
+                    <span class="obs-latency-legend__item"><span class="obs-latency-legend__dot obs-latency-legend__dot--retrieval"></span>Retrieval &amp; Rerank: @FormatMs(dashboard.AvgRetrievalLatencyMs) (@FormatPercent(LatencySegmentPercent(dashboard.AvgRetrievalLatencyMs, dashboard.AvgTotalLatencyMs) / 100.0))</span>
+                    <span class="obs-latency-legend__item"><span class="obs-latency-legend__dot obs-latency-legend__dot--llm"></span>LLM Generation: @FormatMs(dashboard.AvgLlmLatencyMs) (@FormatPercent(LatencySegmentPercent(dashboard.AvgLlmLatencyMs, dashboard.AvgTotalLatencyMs) / 100.0))</span>
+                </div>
+            </div>
+        }
+
+        <div class="obs-card obs-audit-card">
+            <div class="obs-card__header">
+                <h2 class="obs-card__title">Recent Query Audit Log</h2>
+                <span class="obs-audit-card__count">@_queries.Count queries listed</span>
+            </div>
+
+            @if (_queries.Count == 0)
+            {
+                <div class="obs-audit-empty">No queries recorded in this time range.</div>
+            }
+            else
+            {
+                <table class="obs-table">
+                    <thead>
+                        <tr>
+                            <th class="obs-table__col-time">Time</th>
+                            <th class="obs-table__col-query">Query</th>
+                            <th class="obs-table__col-chunks">Chunks</th>
+                            <th class="obs-table__col-latency">Latency</th>
+                            <th class="obs-table__col-status">Status</th>
+                            <th class="obs-table__col-feedback">Feedback</th>
+                            <th class="obs-table__col-inspect"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var q in _queries)
+                        {
+                            var status = StatusPill(q);
+                            var isExpanded = _expandedRowId == q.Id;
+                            <tr class="obs-table__row" @onclick="() => ToggleRow(q.Id)">
+                                <td class="obs-table__time" title="@q.CreatedAt.ToString("u")">@RelativeTime(q.CreatedAt)</td>
+                                <td class="obs-table__query">
+                                    <div class="obs-table__query-text" title="@q.Query">@q.Query</div>
+                                    @if (!string.IsNullOrWhiteSpace(q.RewrittenQuery) && !string.Equals(q.RewrittenQuery, q.Query, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <div class="obs-table__rewritten">&#8627; Rewritten: @q.RewrittenQuery</div>
+                                    }
+                                </td>
+                                <td class="obs-table__chunks">@q.RetrievedChunkCount</td>
+                                <td class="obs-table__latency">@FormatMs(q.TotalLatencyMs)</td>
+                                <td class="obs-table__status">
+                                    <span class="obs-status @status.CssClass">
+                                        <span class="obs-status__dot"></span>@status.Label
+                                    </span>
+                                </td>
+                                <td class="obs-table__feedback">
+                                    @if (q.FeedbackIsHelpful == true)
+                                    {
+                                        <span class="obs-feedback obs-feedback--up" title="Marked helpful">
+                                            <svg viewBox="0 0 24 24" fill="none"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Zm0 0 5-8a2 2 0 0 1 2 2v4h4.5a2 2 0 0 1 1.95 2.45l-1.6 7A2 2 0 0 1 16.9 20H9a2 2 0 0 1-2-2v-7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                                        </span>
+                                    }
+                                    else if (q.FeedbackIsHelpful == false)
+                                    {
+                                        <span class="obs-feedback obs-feedback--down" title="@(string.IsNullOrWhiteSpace(q.ErrorMessage) ? "Marked unhelpful" : q.ErrorMessage)">
+                                            <svg viewBox="0 0 24 24" fill="none"><path d="M17 13V4h3a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3Zm0 0-5 8a2 2 0 0 1-2-2v-4H5.5a2 2 0 0 1-1.95-2.45l1.6-7A2 2 0 0 1 7.1 4H15a2 2 0 0 1 2 2v7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="obs-feedback obs-feedback--none">--</span>
+                                    }
+                                </td>
+                                <td class="obs-table__inspect">
+                                    <svg class="obs-table__chevron @(isExpanded ? "obs-table__chevron--open" : "")" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                </td>
+                            </tr>
+                            @if (isExpanded)
+                            {
+                                <tr class="obs-trace-row">
+                                    <td colspan="7">
+                                        <div class="obs-trace">
+                                            <div class="obs-trace__pills">
+                                                <span class="obs-trace__pill">Rewrite: @FormatMs(q.RewriteLatencyMs)</span>
+                                                <span class="obs-trace__pill">Retrieval: @FormatMs(q.RetrievalLatencyMs)</span>
+                                                <span class="obs-trace__pill">LLM: @FormatMs(q.LlmLatencyMs)</span>
+                                            </div>
+
+                                            @if (!string.IsNullOrWhiteSpace(q.ErrorMessage))
+                                            {
+                                                <div class="obs-trace__error">@q.ErrorMessage</div>
+                                            }
+
+                                            <div class="obs-trace__text-grid">
+                                                <div class="obs-trace__text-box">
+                                                    <div class="obs-trace__text-box-header">
+                                                        <span>Prompt</span>
+                                                        <button type="button" class="obs-trace__copy" @onclick="() => CopyAsync(q.PromptText)" @onclick:stopPropagation="true">Copy</button>
+                                                    </div>
+                                                    <pre class="obs-trace__text-box-body">@q.PromptText</pre>
+                                                </div>
+                                                <div class="obs-trace__text-box">
+                                                    <div class="obs-trace__text-box-header">
+                                                        <span>Completion</span>
+                                                        <button type="button" class="obs-trace__copy" @onclick="() => CopyAsync(q.CompletionText)" @onclick:stopPropagation="true">Copy</button>
+                                                    </div>
+                                                    <pre class="obs-trace__text-box-body">@q.CompletionText</pre>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    }
+</div>

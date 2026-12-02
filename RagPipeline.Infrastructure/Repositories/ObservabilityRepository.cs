@@ -22,7 +22,7 @@ namespace RagPipeline.Infrastructure.Repositories
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<List<RagQueryTelemetry>> GetRecentTelemetriesAsync(Guid knowledgeBaseId, bool? onlyNoAnswer = null, int limit = 50, CancellationToken cancellationToken = default)
+        public async Task<List<RagQueryTelemetry>> GetRecentTelemetriesAsync(Guid knowledgeBaseId, bool? onlyNoAnswer = null, DateTime? since = null, int limit = 50, CancellationToken cancellationToken = default)
         {
             limit = Math.Clamp(limit, 1, 200);
 
@@ -35,10 +35,31 @@ namespace RagPipeline.Infrastructure.Repositories
                 query = query.Where(x => x.IsNoAnswer == onlyNoAnswer.Value);
             }
 
+            if (since.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= since.Value);
+            }
+
             return await query.OrderByDescending(x => x.CreatedAt).Take(limit).ToListAsync(cancellationToken);
         }
 
-        public async Task<AdminDashboardResponse> GetDashboardMetricsAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)
+        public async Task<Dictionary<Guid, bool>> GetFeedbackByChatMessageIdsAsync(IEnumerable<Guid> chatMessageIds, CancellationToken cancellationToken = default)
+        {
+            var ids = chatMessageIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return [];
+            }
+
+            return await _dbContext.AnswerFeedbacks
+                .AsNoTracking()
+                .Where(f => f.ChatMessageId != null && ids.Contains(f.ChatMessageId.Value))
+                .GroupBy(f => f.ChatMessageId!.Value)
+                .Select(g => g.OrderByDescending(f => f.CreatedAt).First())
+                .ToDictionaryAsync(f => f.ChatMessageId!.Value, f => f.IsHelpful, cancellationToken);
+        }
+
+        public async Task<AdminDashboardResponse> GetDashboardMetricsAsync(Guid knowledgeBaseId, DateTime? since = null, CancellationToken cancellationToken = default)
         {
             var documentStatuses = await _dbContext.Documents
                 .AsNoTracking()
@@ -50,20 +71,27 @@ namespace RagPipeline.Infrastructure.Repositories
                 .AsNoTracking()
                 .CountAsync(c => c.Document.KnowledgeBaseId == knowledgeBaseId, cancellationToken);
 
-            var telemetries = await _dbContext.RagQueryTelemetries
+            var telemetryQuery = _dbContext.RagQueryTelemetries
                 .AsNoTracking()
-                .Where(t => t.KnowledgeBaseId == knowledgeBaseId)
-                .OrderByDescending(t => t.CreatedAt)
-                .ToListAsync(cancellationToken);
+                .Where(t => t.KnowledgeBaseId == knowledgeBaseId);
+            if (since.HasValue)
+            {
+                telemetryQuery = telemetryQuery.Where(t => t.CreatedAt >= since.Value);
+            }
+            var telemetries = await telemetryQuery.OrderByDescending(t => t.CreatedAt).ToListAsync(cancellationToken);
 
-            var feedbacks = await _dbContext.AnswerFeedbacks
+            var feedbackQuery = _dbContext.AnswerFeedbacks
                 .AsNoTracking()
-                .Where(f => f.KnowledgeBaseId == knowledgeBaseId)
-                .Select(f => f.IsHelpful)
-                .ToListAsync(cancellationToken);
+                .Where(f => f.KnowledgeBaseId == knowledgeBaseId);
+            if (since.HasValue)
+            {
+                feedbackQuery = feedbackQuery.Where(f => f.CreatedAt >= since.Value);
+            }
+            var feedbacks = await feedbackQuery.Select(f => f.IsHelpful).ToListAsync(cancellationToken);
 
             var totalQueries = telemetries.Count;
             var noAnswerCount = telemetries.Count(t => t.IsNoAnswer);
+            var answeredTelemetries = telemetries.Where(t => !t.IsNoAnswer).ToList();
             var helpfulCount = feedbacks.Count(f => f);
             var totalPromptTokens = telemetries.Sum(t => (long)t.EstimatedPromptTokens);
             var totalCompletionTokens = telemetries.Sum(t => (long)t.EstimatedCompletionTokens);
@@ -80,6 +108,7 @@ namespace RagPipeline.Infrastructure.Repositories
                 FailedQueriesCount = telemetries.Count(t => !t.IsSuccess),
                 NoAnswerQueriesCount = noAnswerCount,
                 NoAnswerRate = totalQueries > 0 ? Math.Round((double)noAnswerCount / totalQueries, 4) : 0.0,
+                CitationValidityRate = answeredTelemetries.Count > 0 ? Math.Round((double)answeredTelemetries.Count(t => t.CitationsValid) / answeredTelemetries.Count, 4) : 0.0,
                 AvgRewriteLatencyMs = totalQueries > 0 ? Math.Round(telemetries.Average(t => t.RewriteLatencyMs), 2) : 0.0,
                 AvgRetrievalLatencyMs = totalQueries > 0 ? Math.Round(telemetries.Average(t => t.RetrievalLatencyMs), 2) : 0.0,
                 AvgLlmLatencyMs = totalQueries > 0 ? Math.Round(telemetries.Average(t => t.LlmLatencyMs), 2) : 0.0,
@@ -111,6 +140,8 @@ namespace RagPipeline.Infrastructure.Repositories
                 RetrievedChunkCount = telemetry.RetrievedChunkCount,
                 EstimatedPromptTokens = telemetry.EstimatedPromptTokens,
                 EstimatedCompletionTokens = telemetry.EstimatedCompletionTokens,
+                PromptText = telemetry.PromptText,
+                CompletionText = telemetry.CompletionText,
                 IsNoAnswer = telemetry.IsNoAnswer,
                 CitationsValid = telemetry.CitationsValid,
                 IsSuccess = telemetry.IsSuccess,

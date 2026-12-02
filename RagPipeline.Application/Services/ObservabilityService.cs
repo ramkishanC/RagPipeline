@@ -26,6 +26,7 @@ namespace RagPipeline.Application.Services
                 Id = Guid.NewGuid(),
                 KnowledgeBaseId = request.KnowledgeBaseId,
                 ConversationId = request.ConversationId,
+                ChatMessageId = request.ChatMessageId,
                 Query = request.Query,
                 RewrittenQuery = request.RewrittenQuery,
                 RewriteLatencyMs = request.RewriteLatencyMs,
@@ -35,6 +36,8 @@ namespace RagPipeline.Application.Services
                 RetrievedChunkCount = request.RetrievedChunkCount,
                 EstimatedPromptTokens = promptTokens,
                 EstimatedCompletionTokens = completionTokens,
+                PromptText = request.PromptText,
+                CompletionText = request.CompletionText,
                 IsNoAnswer = request.IsNoAnswer,
                 CitationsValid = request.CitationsValid,
                 IsSuccess = request.IsSuccess,
@@ -46,18 +49,22 @@ namespace RagPipeline.Application.Services
             await _observabilityRepository.AddTelemetryAsync(entity, cancellationToken);
         }
 
-        public async Task<AdminDashboardResponse> GetDashboardAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)
+        public async Task<AdminDashboardResponse> GetDashboardAsync(Guid knowledgeBaseId, DateTime? since = null, CancellationToken cancellationToken = default)
         {
-            return await _observabilityRepository.GetDashboardMetricsAsync(knowledgeBaseId, cancellationToken);
+            return await _observabilityRepository.GetDashboardMetricsAsync(knowledgeBaseId, since, cancellationToken);
         }
 
-        public async Task<List<QueryTelemetryResponse>> GetRecentQueriesAsync(Guid knowledgeBaseId, bool? onlyNoAnswer = null, int limit = 50, CancellationToken cancellationToken = default)
+        public async Task<List<QueryTelemetryResponse>> GetRecentQueriesAsync(Guid knowledgeBaseId, bool? onlyNoAnswer = null, DateTime? since = null, int limit = 50, CancellationToken cancellationToken = default)
         {
-            var items = await _observabilityRepository.GetRecentTelemetriesAsync(knowledgeBaseId, onlyNoAnswer, limit, cancellationToken);
-            return items.Select(MapToDto).ToList();
+            var items = await _observabilityRepository.GetRecentTelemetriesAsync(knowledgeBaseId, onlyNoAnswer, since, limit, cancellationToken);
+
+            var chatMessageIds = items.Where(t => t.ChatMessageId.HasValue).Select(t => t.ChatMessageId!.Value);
+            var feedbackByMessageId = await _observabilityRepository.GetFeedbackByChatMessageIdsAsync(chatMessageIds, cancellationToken);
+
+            return items.Select(t => MapToDto(t, feedbackByMessageId)).ToList();
         }
 
-        private static QueryTelemetryResponse MapToDto(RagQueryTelemetry telemetry)
+        private static QueryTelemetryResponse MapToDto(RagQueryTelemetry telemetry, Dictionary<Guid, bool>? feedbackByMessageId = null)
         {
             return new QueryTelemetryResponse
             {
@@ -72,11 +79,16 @@ namespace RagPipeline.Application.Services
                 RetrievedChunkCount = telemetry.RetrievedChunkCount,
                 EstimatedPromptTokens = telemetry.EstimatedPromptTokens,
                 EstimatedCompletionTokens = telemetry.EstimatedCompletionTokens,
+                PromptText = telemetry.PromptText,
+                CompletionText = telemetry.CompletionText,
                 IsNoAnswer = telemetry.IsNoAnswer,
                 CitationsValid = telemetry.CitationsValid,
                 IsSuccess = telemetry.IsSuccess,
                 ErrorMessage = telemetry.ErrorMessage,
-                CreatedAt = telemetry.CreatedAt
+                CreatedAt = telemetry.CreatedAt,
+                FeedbackIsHelpful = telemetry.ChatMessageId.HasValue && feedbackByMessageId != null && feedbackByMessageId.TryGetValue(telemetry.ChatMessageId.Value, out var isHelpful)
+                    ? isHelpful
+                    : null
             };
         }
 

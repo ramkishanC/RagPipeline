@@ -1,5 +1,6 @@
 ﻿@page "/knowledge-bases/{KbId:guid}/chat"
 @inherits AuthenticatedPageBase
+@using RagPipeline.Web.UI.Models
 
 <PageTitle>Chat Workspace</PageTitle>
 
@@ -18,9 +19,218 @@ else if (_isLoading)
 }
 else
 {
-    <div class="hub-page">
-        <h1 class="hub-header__title">Chat Workspace</h1>
-        <p class="hub-header__subtitle">@_knowledgeBaseName &mdash; ask questions and get cited answers.</p>
-        <p class="table-card__state-copy">The streaming chat workspace is coming next.</p>
+    <div class="chat-workspace">
+        @if (_showHistoryDrawer)
+        {
+            <div class="chat-workspace__drawer-backdrop" @onclick="ToggleHistoryDrawer"></div>
+        }
+
+        <aside class="chat-sidebar @(_showHistoryDrawer ? "chat-sidebar--drawer-open" : "")">
+            <div class="chat-sidebar__header">
+                <span class="chat-sidebar__kb-name" title="@_knowledgeBaseName">@_knowledgeBaseName</span>
+                <a class="chat-sidebar__hub-link" href="knowledge-bases">&larr; Hub</a>
+            </div>
+
+            <div class="chat-sidebar__new">
+                <button type="button" class="btn btn-primary chat-sidebar__new-btn" disabled="@_isStreaming" @onclick="StartNewChat">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+                    New Chat
+                </button>
+            </div>
+
+            <AlertMessage Variant="AlertVariant.Error" Message="@_conversationsLoadError" />
+
+            <div class="chat-sidebar__list">
+                @if (_conversations.Count == 0)
+                {
+                    <p class="chat-sidebar__empty">No conversations yet. Ask a question to start.</p>
+                }
+                else
+                {
+                    @foreach (var conversation in _conversations)
+                    {
+                        <div class="chat-sidebar__item @(conversation.Id == _activeConversationId ? "chat-sidebar__item--active" : "")"
+                             @onclick="() => SelectConversationAsync(conversation.Id)">
+                            <span class="chat-sidebar__item-title" title="@conversation.Title">@conversation.Title</span>
+                            <button type="button" class="chat-sidebar__item-delete" title="Delete conversation"
+                                    @onclick="() => RequestDeleteConversation(conversation)" @onclick:stopPropagation="true">
+                                <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            </button>
+                        </div>
+                    }
+                }
+            </div>
+        </aside>
+
+        <div class="chat-main">
+            <div class="chat-toolbar">
+                <button type="button" class="chat-toolbar__history-btn" title="Conversation history" @onclick="ToggleHistoryDrawer">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                </button>
+
+                <div class="chat-toolbar__status">
+                    <span class="chat-toolbar__pulse @(_isStreaming ? "chat-toolbar__pulse--busy" : "")"></span>
+                    <span class="chat-toolbar__agent-name">Enterprise Agent</span>
+                    <span class="chat-toolbar__agent-state @(_isStreaming ? "chat-toolbar__agent-state--busy" : "")">
+                        @(_isStreaming ? "Generating..." : "Online")
+                    </span>
+                </div>
+
+                <div class="chat-toolbar__actions">
+                    <button type="button" class="btn-ghost-outline" @onclick="OpenDocumentStudio">Manage Documents</button>
+
+                    <div class="chat-toolbar__settings-anchor">
+                        <button type="button" class="btn-ghost-outline chat-toolbar__settings-btn" @onclick="ToggleSettingsPopover">
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M8 4v6M16 14v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                            Search Settings
+                            @if (HasNonDefaultSettings)
+                            {
+                                <span class="chat-toolbar__settings-dot"></span>
+                            }
+                        </button>
+
+                        <ChatSearchSettingsPopover IsOpen="_showSettingsPopover"
+                                                    Category="_category" CategoryChanged="v => _category = v"
+                                                    TagsText="_tagsText" TagsTextChanged="v => _tagsText = v"
+                                                    TopK="_topK" TopKChanged="v => _topK = v"
+                                                    VectorWeight="_vectorWeight" VectorWeightChanged="v => _vectorWeight = v"
+                                                    KeywordWeight="_keywordWeight" KeywordWeightChanged="v => _keywordWeight = v"
+                                                    ContextWindowSize="_contextWindowSize" ContextWindowSizeChanged="v => _contextWindowSize = v"
+                                                    OnClose="CloseSettingsPopover" OnReset="ResetSettings" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-thread" @ref="_threadContainerRef">
+                @if (_isLoadingMessages)
+                {
+                    <LoadingSpinner Inline="false" Text="Loading conversation..." />
+                }
+                else if (_messages.Count == 0)
+                {
+                    <div class="chat-empty-state">
+                        <BrandMark ShowBadge="false" Size="BrandMarkSize.Medium" />
+                        <h2 class="chat-empty-state__heading">Ask @_knowledgeBaseName</h2>
+                        <div class="chat-empty-state__prompts">
+                            @foreach (var prompt in StarterPrompts)
+                            {
+                                <button type="button" class="chat-empty-state__chip" @onclick="() => SendStarterPromptAsync(prompt)">@prompt</button>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="chat-thread__inner">
+                        @foreach (var message in _messages)
+                        {
+                            @if (message.Role == "user")
+                            {
+                                <div class="chat-bubble chat-bubble--user">@message.Content</div>
+                            }
+                            else if (message.ErrorMessage is not null)
+                            {
+                                <div class="chat-bubble chat-bubble--assistant">
+                                    <AlertMessage Variant="AlertVariant.Error" Message="@message.ErrorMessage" />
+                                    <button type="button" class="btn-soft-indigo chat-bubble__retry" @onclick="() => RetryAsync(message)">Retry</button>
+                                </div>
+                            }
+                            else if (message.IsNoContextAnswer)
+                            {
+                                <div class="chat-bubble chat-bubble--assistant chat-bubble--no-context">
+                                    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" /><path d="M12 8v.01M11 11h1v5h1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+                                    <span>@message.Content</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="chat-bubble chat-bubble--assistant">
+                                    @if (!string.IsNullOrWhiteSpace(message.RewrittenQuery))
+                                    {
+                                        <div class="chat-bubble__rewritten">Searched as: "@message.RewrittenQuery"</div>
+                                    }
+
+                                    <p class="chat-bubble__text">@message.Content@if (message.IsStreaming) {<span class="chat-bubble__cursor"></span>}</p>
+
+                                    @if (message.Sources.Count > 0)
+                                    {
+                                        <CitationAccordion Sources="message.Sources" CitationsValid="message.CitationsValid" />
+                                    }
+
+                                    @if (!message.IsStreaming)
+                                    {
+                                        <div class="chat-bubble__actions">
+                                            <button type="button" class="chat-bubble__action" title="Copy answer" @onclick="() => CopyMessageAsync(message)">
+                                                @if (message.CopyConfirmed)
+                                                {
+                                                    <svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4 10-10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                                }
+                                                else
+                                                {
+                                                    <svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="12" height="12" rx="1.5" stroke="currentColor" stroke-width="1.5" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" stroke="currentColor" stroke-width="1.5" /></svg>
+                                                }
+                                            </button>
+
+                                            <button type="button" class="chat-bubble__action @(message.FeedbackIsHelpful == true ? "chat-bubble__action--active-up" : "")"
+                                                    disabled="@(message.FeedbackIsHelpful.HasValue)" title="Good answer" @onclick="() => SubmitThumbsUpAsync(message)">
+                                                <svg viewBox="0 0 24 24" fill="none"><path d="M7 11v9H4v-9h3Zm3 9h7.5a2 2 0 0 0 2-1.7l1-6A2 2 0 0 0 18.5 10H14l.7-4A1.5 1.5 0 0 0 13 4.5L10 11v9Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+                                            </button>
+
+                                            <button type="button" class="chat-bubble__action @(message.FeedbackIsHelpful == false ? "chat-bubble__action--active-down" : "")"
+                                                    disabled="@(message.FeedbackIsHelpful.HasValue)" title="Needs work" @onclick="() => ShowThumbsDownComment(message)">
+                                                <svg viewBox="0 0 24 24" fill="none" style="transform: rotate(180deg)"><path d="M7 11v9H4v-9h3Zm3 9h7.5a2 2 0 0 0 2-1.7l1-6A2 2 0 0 0 18.5 10H14l.7-4A1.5 1.5 0 0 0 13 4.5L10 11v9Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+                                            </button>
+                                        </div>
+
+                                        @if (message.ShowFeedbackCommentBox && !message.FeedbackIsHelpful.HasValue)
+                                        {
+                                            <div class="chat-bubble__feedback-comment">
+                                                <input class="form-control" placeholder="What went wrong? (optional)" @bind="message.FeedbackComment" @bind:event="oninput" />
+                                                <button type="button" class="btn btn-primary" disabled="@message.IsSubmittingFeedback" @onclick="() => SubmitThumbsDownAsync(message)">
+                                                    Submit
+                                                </button>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="chat-composer">
+                <div class="chat-composer__box">
+                    <textarea class="chat-composer__input" placeholder="Ask a question about @_knowledgeBaseName..."
+                              @ref="_composerTextareaRef" @bind="_composerText" @bind:event="oninput" rows="1"></textarea>
+
+                    @if (_isStreaming)
+                    {
+                        <button type="button" class="chat-composer__send chat-composer__send--stop" title="Stop generating" @onclick="StopGeneration">
+                            <svg viewBox="0 0 24 24" fill="none"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" /></svg>
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="chat-composer__send" disabled="@(!CanSend)" @onclick="SendCurrentComposerTextAsync">
+                            Send
+                            <svg viewBox="0 0 24 24" fill="none"><path d="M4 12l16-7-5 7 5 7-16-7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+                        </button>
+                    }
+                </div>
+                <p class="chat-composer__footer">Verify critical answers against cited sources.</p>
+            </div>
+        </div>
     </div>
 }
+
+<ConfirmModal IsOpen="@(_pendingDeleteConversation is not null)"
+              Title="Delete Conversation"
+              ConfirmText="Delete Permanently"
+              BusyText="Deleting..."
+              IsBusy="@_isDeletingConversation"
+              OnConfirm="ConfirmDeleteConversationAsync"
+              OnCancel="CancelDeleteConversation">
+    <AlertMessage Variant="AlertVariant.Error" Message="@_deleteConversationError" />
+    <p>Delete <strong>@_pendingDeleteConversation?.Title</strong>? This cannot be undone.</p>
+</ConfirmModal>

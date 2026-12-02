@@ -35,6 +35,8 @@ namespace RagPipeline.Web.UI
             builder.Services.AddScoped<WorkspaceShellState>();
             builder.Services.AddScoped<KnowledgeBaseApiClient>();
             builder.Services.AddScoped<DocumentApiClient>();
+            builder.Services.AddScoped<ChatApiClient>();
+            builder.Services.AddScoped<ObservabilityApiClient>();
 
             var app = builder.Build();
 

@@ -1,0 +1,72 @@
+@if (Sources.Count > 0)
+{
+    <div class="citation-accordion">
+        <button type="button" class="citation-accordion__header" @onclick="ToggleExpanded">
+            <span class="citation-accordion__count">
+                @CitedSources.Count Sources Cited
+                @if (UncitedSources.Count > 0)
+                {
+                    <span class="citation-accordion__extra">+ @UncitedSources.Count retrieved</span>
+                }
+            </span>
+
+            @if (CitationsValid.HasValue)
+            {
+                <span class="citation-accordion__verify @(CitationsValid.Value ? "citation-accordion__verify--ok" : "citation-accordion__verify--warn")">
+                    @(CitationsValid.Value ? "Citations Verified" : "Unverified Citations")
+                </span>
+            }
+
+            <svg class="citation-accordion__chevron @(_expanded ? "citation-accordion__chevron--open" : "")" viewBox="0 0 24 24" fill="none">
+                <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+        </button>
+
+        @if (_expanded)
+        {
+            <div class="citation-accordion__body">
+                @foreach (var source in CitedSources)
+                {
+                    <div class="source-card source-card--cited">
+                        <div class="source-card__header" @onclick="() => ToggleChunk(source.ChunkId)">
+                            <span class="source-card__citation">@source.Citation</span>
+                            <span class="source-card__file" title="@source.FileName">@source.FileName</span>
+                            <span class="source-card__chunk">Chunk #@source.ChunkIndex</span>
+                            <span class="source-card__score @ScoreCssClass">@FormatScore(source.RerankScore)</span>
+                        </div>
+                        @if (IsChunkExpanded(source.ChunkId))
+                        {
+                            <p class="source-card__content">@source.Content</p>
+                        }
+                    </div>
+                }
+
+                @if (UncitedSources.Count > 0)
+                {
+                    <button type="button" class="citation-accordion__toggle-uncited" @onclick="ToggleUncited">
+                        @(_showUncited ? "Hide retrieved context" : "Show retrieved context")
+                    </button>
+
+                    @if (_showUncited)
+                    {
+                        @foreach (var source in UncitedSources)
+                        {
+                            <div class="source-card source-card--uncited">
+                                <div class="source-card__header" @onclick="() => ToggleChunk(source.ChunkId)">
+                                    <span class="source-card__citation">@source.Citation</span>
+                                    <span class="source-card__file" title="@source.FileName">@source.FileName</span>
+                                    <span class="source-card__chunk">Chunk #@source.ChunkIndex</span>
+                                    <span class="source-card__score @ScoreCssClass">@FormatScore(source.RerankScore)</span>
+                                </div>
+                                @if (IsChunkExpanded(source.ChunkId))
+                                {
+                                    <p class="source-card__content">@source.Content</p>
+                                }
+                            </div>
+                        }
+                    }
+                }
+            </div>
+        }
+    </div>
+}

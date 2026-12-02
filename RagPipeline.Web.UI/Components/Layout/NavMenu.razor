@@ -6,7 +6,9 @@
 <nav class="side-nav @(SidebarState.IsCollapsed ? "side-nav--collapsed" : "") @(SidebarState.IsMobileOpen ? "side-nav--mobile-open" : "")">
     <div class="side-nav__brand">
         <a class="side-nav__brand-link" href="">
-            <BrandMark Size="@(SidebarState.IsCollapsed ? BrandMarkSize.Small : BrandMarkSize.Medium)" IsProcessing="@ShellState.IsEngineBusy" />
+            <BrandMark Size="@(SidebarState.IsCollapsed ? BrandMarkSize.Small : BrandMarkSize.Medium)"
+                       ShowPipeline="@(!SidebarState.IsCollapsed)"
+                       IsProcessing="@ShellState.IsEngineBusy" />
         </a>
         <button type="button" class="side-nav__collapse-toggle" @onclick="ToggleCollapse" title="@(SidebarState.IsCollapsed ? "Expand sidebar" : "Collapse sidebar")">
             @if (SidebarState.IsCollapsed)
@@ -36,16 +38,15 @@
             }
         </NavLink>
 
-        <span class="side-nav__link side-nav__link--disabled" title="Observability (coming soon)">
+        <NavLink class="side-nav__link" href="admin/observability" title="Observability">
             <span class="side-nav__link-icon">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2-7 4 14 2-7h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </span>
             @if (!SidebarState.IsCollapsed)
             {
                 <span>Observability</span>
-                <span class="side-nav__soon-tag">Soon</span>
             }
-        </span>
+        </NavLink>
 
         @if (ShellState.ActiveKnowledgeBaseId is { } kbId)
         {

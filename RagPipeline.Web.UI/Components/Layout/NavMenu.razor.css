@@ -21,13 +21,21 @@
 }
 
 .side-nav__brand {
-    height: 56px;
+    /* Taller than the header bar's 56px and overflow:hidden on purpose: BrandMark's pipeline
+       overlay (chains/bursts/dust) needs vertical room when ShowPipeline is forced on here, and
+       this keeps it from bleeding onto the nav links in .side-nav__body below. */
+    min-height: 56px;
+    padding: 1.25rem 0.85rem;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 0.85rem;
+    overflow: hidden;
     border-bottom: 1px solid var(--brand-border);
+}
+
+.side-nav--collapsed .side-nav__brand {
+    padding: 0 0.85rem;
 }
 
 .side-nav__brand-link {
@@ -109,12 +117,6 @@
     margin-left: 0.6rem;
 }
 
-.side-nav__link--disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-    justify-content: space-between;
-}
-
 .side-nav__link-icon {
     display: inline-flex;
     width: 1.15rem;
@@ -126,16 +128,6 @@
         width: 100%;
         height: 100%;
     }
-
-.side-nav__soon-tag {
-    font-size: 0.62rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: var(--brand-muted);
-    border: 1px solid var(--brand-border);
-    border-radius: 999px;
-    padding: 0.05rem 0.4rem;
-}
 
 .side-nav__divider {
     height: 1px;

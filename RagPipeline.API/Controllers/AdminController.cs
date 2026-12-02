@@ -26,7 +26,7 @@ namespace RagPipeline.API.Controllers
         [ProducesResponseType(typeof(AdminDashboardResponse), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
-        public async Task<ActionResult<AdminDashboardResponse>> GetDashboard([FromQuery] Guid knowledgeBaseId, CancellationToken cancellationToken)
+        public async Task<ActionResult<AdminDashboardResponse>> GetDashboard([FromQuery] Guid knowledgeBaseId, [FromQuery] DateTime? since, CancellationToken cancellationToken)
         {
             var externalUserId = _currentUserService.GetUserId();
             if (string.IsNullOrWhiteSpace(externalUserId)) return BadRequest("User identity is required.");
@@ -37,7 +37,7 @@ namespace RagPipeline.API.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You do not have access to this knowledge base." });
             }
 
-            var dashboard = await _observabilityService.GetDashboardAsync(knowledgeBaseId, cancellationToken);
+            var dashboard = await _observabilityService.GetDashboardAsync(knowledgeBaseId, since, cancellationToken);
             return Ok(dashboard);
         }
 
@@ -45,7 +45,7 @@ namespace RagPipeline.API.Controllers
         [ProducesResponseType(typeof(List<QueryTelemetryResponse>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
-        public async Task<ActionResult<List<QueryTelemetryResponse>>> GetRecentQueries([FromQuery] Guid knowledgeBaseId, [FromQuery] bool? onlyNoAnswer = null, [FromQuery] int limit = 50, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<List<QueryTelemetryResponse>>> GetRecentQueries([FromQuery] Guid knowledgeBaseId, [FromQuery] bool? onlyNoAnswer = null, [FromQuery] DateTime? since = null, [FromQuery] int limit = 50, CancellationToken cancellationToken = default)
         {
             var externalUserId = _currentUserService.GetUserId();
             if (string.IsNullOrWhiteSpace(externalUserId)) return BadRequest("User identity is required.");
@@ -56,7 +56,7 @@ namespace RagPipeline.API.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden, new ApiErrorResponse { Message = "You do not have access to this knowledge base." });
             }
 
-            var logs = await _observabilityService.GetRecentQueriesAsync(knowledgeBaseId, onlyNoAnswer, limit, cancellationToken);
+            var logs = await _observabilityService.GetRecentQueriesAsync(knowledgeBaseId, onlyNoAnswer, since, limit, cancellationToken);
             return Ok(logs);
         }
     }

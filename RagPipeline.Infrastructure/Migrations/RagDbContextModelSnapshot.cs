@@ -63,6 +63,8 @@ namespace RagPipeline.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ChatMessageId");
+
                     b.HasIndex("KnowledgeBaseId", "IsHelpful");
 
                     b.ToTable("AnswerFeedbacks");
@@ -249,8 +251,15 @@ namespace RagPipeline.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ChatMessageId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("CitationsValid")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("CompletionText")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("ConversationId")
                         .HasColumnType("uuid");
@@ -279,6 +288,10 @@ namespace RagPipeline.Infrastructure.Migrations
                     b.Property<long>("LlmLatencyMs")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("PromptText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Query")
                         .IsRequired()
                         .HasColumnType("text");
@@ -300,6 +313,8 @@ namespace RagPipeline.Infrastructure.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ChatMessageId");
 
                     b.HasIndex("KnowledgeBaseId", "CreatedAt");
 
