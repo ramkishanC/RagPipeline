@@ -85,7 +85,7 @@
     padding: 0.5rem 0.6rem 0.4rem;
 }
 
-.side-nav__link {
+::deep .side-nav__link {
     display: flex;
     align-items: center;
     gap: 0.7rem;
@@ -98,22 +98,22 @@
     border-left: 3px solid transparent;
 }
 
-    .side-nav__link:hover {
+    ::deep .side-nav__link:hover {
         background: var(--brand-border);
         color: var(--brand-text);
     }
 
-    .side-nav__link.active {
+    ::deep .side-nav__link.active {
         background: rgba(79, 70, 229, 0.14);
         border-left-color: var(--brand-primary-light);
         color: #f8fafc;
     }
 
-        .side-nav__link.active .side-nav__link-icon {
+        ::deep .side-nav__link.active .side-nav__link-icon {
             color: var(--brand-primary-light);
         }
 
-.side-nav__link--sub {
+::deep .side-nav__link--sub {
     margin-left: 0.6rem;
 }
 
