@@ -1,0 +1,7 @@
+<span class="loading-spinner @(Inline ? "loading-spinner--inline" : "loading-spinner--block")">
+    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+    @if (!string.IsNullOrWhiteSpace(Text))
+    {
+        <span class="loading-spinner__text">@Text</span>
+    }
+</span>

@@ -123,7 +123,7 @@ namespace RagPipeline.Application.Services
         public async Task<List<DocumentResponse>> GetAllAsync(Guid knowledgeBaseId, CancellationToken cancellationToken = default)
         {
             var documents = await _documentRepository.GetAllByKnowledgeBaseIdAsync(knowledgeBaseId, cancellationToken);
-            return documents.Select(Map).ToList();
+            return documents.Select(d => Map(d.Document, d.ChunkCount)).ToList();
         }
 
         public async Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -139,7 +139,9 @@ namespace RagPipeline.Application.Services
             return true;
         }
 
-        private static DocumentResponse Map(Document document)
+        private static DocumentResponse Map(Document document) => Map(document, document.Chunks?.Count ?? 0);
+
+        private static DocumentResponse Map(Document document, int chunkCount)
         {
             return new DocumentResponse
             {
@@ -153,7 +155,7 @@ namespace RagPipeline.Application.Services
                 ErrorMessage = document.ErrorMessage,
                 Category = document.Category,
                 Tags = document.Tags,
-                ChunkCount = document.Chunks?.Count ?? 0
+                ChunkCount = chunkCount
             };
         }
     }

@@ -1,0 +1,73 @@
+@page "/login"
+@layout AuthLayout
+
+<PageTitle>Sign in</PageTitle>
+
+<div class="auth-card">
+    <h1 class="auth-card__title">Welcome back</h1>
+    <p class="auth-card__subtitle">Sign in to manage your knowledge bases and chat with your documents.</p>
+
+    <AlertMessage Variant="AlertVariant.Error" Message="@_errorMessage" />
+
+    <EditForm Model="_model" OnValidSubmit="HandleLoginAsync">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label" for="username">Email or Username</label>
+            <div class="input-icon-field">
+                <span class="input-icon-field__icon">
+                    <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.6" /><path d="M4 7l8 6 8-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </span>
+                <InputText id="username" class="form-control input-icon-field__input" @bind-Value="_model.Username" autofocus />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <div class="input-icon-field">
+                <span class="input-icon-field__icon">
+                    <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.6" /><path d="M8 11V8a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                </span>
+                <InputText id="password" type="@(_showPassword ? "text" : "password")" class="form-control input-icon-field__input input-icon-field__input--with-trailing" @bind-Value="_model.Password" />
+                <button type="button" class="input-icon-field__trailing" @onclick="TogglePasswordVisibility" aria-label="Toggle password visibility">
+                    @if (_showPassword)
+                    {
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c7 0 10.5 7 10.5 7a13.7 13.7 0 0 1-3.1 4.1M6.6 6.6C3.9 8.3 1.5 12 1.5 12s3.5 7 10.5 7a10.6 10.6 0 0 0 4.1-.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path d="M9.5 9.9A3 3 0 0 0 12 15a3 3 0 0 0 2.1-.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+                    }
+                    else
+                    {
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6" /></svg>
+                    }
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="rememberMe" @bind="_model.RememberMe" />
+                <label class="form-check-label" for="rememberMe">Remember me</label>
+            </div>
+            <button type="button" class="btn btn-link btn-sm p-0" @onclick="ToggleForgotPasswordInfo">
+                Forgot password?
+            </button>
+        </div>
+
+        @if (_showForgotPasswordInfo)
+        {
+            <div class="mb-3">
+                <AlertMessage Variant="AlertVariant.Info" Message="Password reset isn't available yet — please contact your administrator." />
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary w-100" disabled="@_isBusy">
+            @if (_isBusy)
+            {
+                <LoadingSpinner Text="Signing in..." />
+            }
+            else
+            {
+                <span>Sign in</span>
+            }
+        </button>
+    </EditForm>
+</div>

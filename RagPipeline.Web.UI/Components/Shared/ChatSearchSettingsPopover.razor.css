@@ -1,0 +1,84 @@
+.settings-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 20px;
+    width: 320px;
+    background: var(--brand-surface);
+    border: 1px solid #334155;
+    border-radius: 0.75rem;
+    box-shadow: 0 25px 50px -12px rgba(2, 6, 23, 0.8);
+    padding: 1rem 1.1rem;
+    z-index: 40;
+}
+
+.settings-popover__field {
+    margin-bottom: 0.9rem;
+}
+
+.settings-popover__field .form-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.settings-popover__readout {
+    font-family: 'Cascadia Code', 'Consolas', monospace;
+    font-size: 0.78rem;
+    color: var(--brand-primary-light);
+    font-weight: 700;
+}
+
+.settings-popover__slider {
+    width: 100%;
+    accent-color: var(--brand-primary);
+}
+
+.settings-popover__segmented {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.settings-popover__segment {
+    flex: 1;
+    background: var(--brand-surface-alt);
+    border: 1px solid var(--brand-border);
+    border-radius: 0.5rem;
+    color: var(--brand-muted);
+    padding: 0.4rem 0;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.settings-popover__segment--active {
+    background: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #fff;
+}
+
+.settings-popover__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0.4rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--brand-border);
+}
+
+.settings-popover__reset {
+    background: none;
+    border: none;
+    color: var(--brand-muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    padding: 0;
+}
+
+    .settings-popover__reset:hover {
+        color: var(--brand-text);
+    }
+
+.settings-popover__done {
+    padding: 0.4rem 1rem;
+    font-size: 0.85rem;
+}

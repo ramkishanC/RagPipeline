@@ -30,16 +30,13 @@ namespace RagPipeline.API.Controllers
         private readonly IContextExpansionService _contextExpansionService;
         private readonly IObservabilityService _observabilityService;
 
-        private readonly double _minimumRerankScore;
-
-        public SearchController(IVectorSearchService vectorSearchService, IKeywordSearchService keywordSearchService, IHybridSearchService hybridSearchService, IRerankedSearchService rerankedSearchService, IAnswerGenerationService answerGenerationService, IConfiguration configuration, IKnowledgeBaseService knowledgeBaseService, ICurrentUserService currentUserService, IConversationService conversationService, IQueryRewritingService queryRewritingService, IContextExpansionService contextExpansionService, IObservabilityService observabilityService)
+        public SearchController(IVectorSearchService vectorSearchService, IKeywordSearchService keywordSearchService, IHybridSearchService hybridSearchService, IRerankedSearchService rerankedSearchService, IAnswerGenerationService answerGenerationService, IKnowledgeBaseService knowledgeBaseService, ICurrentUserService currentUserService, IConversationService conversationService, IQueryRewritingService queryRewritingService, IContextExpansionService contextExpansionService, IObservabilityService observabilityService)
         {
             _vectorSearchService = vectorSearchService;
             _keywordSearchService = keywordSearchService;
             _hybridSearchService = hybridSearchService;
             _rerankedSearchService = rerankedSearchService;
             _answerGenerationService = answerGenerationService;
-            _minimumRerankScore = configuration.GetValue<double>("Rag:MinimumRerankScore");
             _knowledgeBaseService = knowledgeBaseService;
             _currentUserService = currentUserService;
             _conversationService = conversationService;
@@ -236,11 +233,14 @@ namespace RagPipeline.API.Controllers
             var retrievalSw = Stopwatch.StartNew();
             var rerankedResult = await _rerankedSearchService.SearchAsync(request.KnowledgeBaseId, standaloneQuery, request.TopK, request.Category, request.Tags, request.VectorWeight, request.KeywordWeight, cancellationToken);
 
-            var relevantResults = rerankedResult.Results
-                .Where(x => x.RerankScore >= _minimumRerankScore)
-                .ToList();
+            // Rerank score orders candidates but is no longer a hard accept/reject floor here: the
+            // reranker's absolute scores are poorly calibrated for some query shapes (e.g. short
+            // factual/named-entity questions against structured headers) and were rejecting genuinely
+            // relevant retrievals. The LLM's own prompt-level abstention ("If the context does not
+            // contain enough information...") is the real no-answer guardrail now.
+            var relevantResults = rerankedResult.Results;
 
-            // 6. Handle "No Context Found" Gracefully
+            // 6. Handle "No Context Found" Gracefully (only when retrieval itself found nothing)
             if (relevantResults.Count == 0)
             {
                 retrievalSw.Stop();
@@ -249,7 +249,7 @@ namespace RagPipeline.API.Controllers
 
                 // Save AI fallback response via Service Layer
                 var noContextMsgId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", noContextAnswer, null, cancellationToken);
-                await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = 0, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = 0, PromptText = request.Query, CompletionText = noContextAnswer, IsNoAnswer = true, CitationsValid = true }, cancellationToken);
+                await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, ChatMessageId = noContextMsgId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = 0, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = 0, PromptText = request.Query, CompletionText = noContextAnswer, IsNoAnswer = true, CitationsValid = true }, cancellationToken);
 
                 return Ok(new AskResponse
                 {
@@ -286,29 +286,22 @@ namespace RagPipeline.API.Controllers
             totalSw.Stop();
             var citationsValid = HasValidCitations(answer, sources.Count);
             var isLlmAbstention = answer.Trim().Equals("The information is not available in the provided context.", StringComparison.OrdinalIgnoreCase);
-            await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = llmSw.ElapsedMilliseconds, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = relevantResults.Count, PromptText = string.Join("\n", context) + "\n" + request.Query, CompletionText = answer, IsNoAnswer = isLlmAbstention, CitationsValid = citationsValid, IsSuccess = citationsValid, ErrorMessage = citationsValid ? null : "Generated answer citations could not be verified." }, cancellationToken);
 
-            // 9. Validate & Mark Cited Sources
+            // 9. Validate & Mark Cited Sources, then save first so telemetry can reference the message it describes.
+            string responseAnswer;
             if (!citationsValid)
             {
-                var fallbackAnswer = "I could not verify the generated answer against the retrieved sources.";
-                var fallbackMsgId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", fallbackAnswer, JsonSerializer.Serialize(sources), cancellationToken);
-
-                return Ok(new AskResponse
-                {
-                    ConversationId = currentConversationId,
-                    MessageId = fallbackMsgId,
-                    Query = request.Query,
-                    RewrittenQuery = standaloneQuery,
-                    Answer = fallbackAnswer,
-                    Sources = sources
-                });
+                responseAnswer = "I could not verify the generated answer against the retrieved sources.";
+            }
+            else
+            {
+                MarkCitedSources(answer, sources);
+                responseAnswer = answer;
             }
 
-            MarkCitedSources(answer, sources);
+            var assistantMessageId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", responseAnswer, JsonSerializer.Serialize(sources), cancellationToken);
 
-            // 10. Save AI Response to DB with serialized Citations via Service Layer
-            var assistantMessageId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", answer, JsonSerializer.Serialize(sources), cancellationToken);
+            await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, ChatMessageId = assistantMessageId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = llmSw.ElapsedMilliseconds, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = relevantResults.Count, PromptText = string.Join("\n", context) + "\n" + request.Query, CompletionText = answer, IsNoAnswer = isLlmAbstention, CitationsValid = citationsValid, IsSuccess = citationsValid, ErrorMessage = citationsValid ? null : "Generated answer citations could not be verified." }, cancellationToken);
 
             return Ok(new AskResponse
             {
@@ -316,7 +309,7 @@ namespace RagPipeline.API.Controllers
                 MessageId = assistantMessageId,
                 Query = request.Query,
                 RewrittenQuery = standaloneQuery,
-                Answer = answer,
+                Answer = responseAnswer,
                 Sources = sources
             });
         }
@@ -404,7 +397,10 @@ namespace RagPipeline.API.Controllers
             // 4. RAG Retrieval using the standalone rewritten query
             var retrievalSw = Stopwatch.StartNew();
             var rerankedResult = await _rerankedSearchService.SearchAsync(request.KnowledgeBaseId, standaloneQuery, request.TopK, request.Category, request.Tags, request.VectorWeight, request.KeywordWeight, cancellationToken);
-            var relevantResults = rerankedResult.Results.Where(x => x.RerankScore >= _minimumRerankScore).ToList();
+
+            // See the comment in Ask() above: rerank score orders candidates but is no longer a hard
+            // accept/reject floor — only an empty retrieval itself triggers the no-context fallback.
+            var relevantResults = rerankedResult.Results;
 
             if (relevantResults.Count == 0)
             {
@@ -412,7 +408,7 @@ namespace RagPipeline.API.Controllers
                 totalSw.Stop();
                 var noContextAnswer = "I don't have enough information in the provided documents to answer this question.";
                 var noContextMessageId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", noContextAnswer, null, cancellationToken);
-                await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = 0, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = 0, PromptText = request.Query, CompletionText = noContextAnswer, IsNoAnswer = true, CitationsValid = true }, cancellationToken);
+                await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, ChatMessageId = noContextMessageId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = 0, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = 0, PromptText = request.Query, CompletionText = noContextAnswer, IsNoAnswer = true, CitationsValid = true }, cancellationToken);
 
                 var payload = JsonSerializer.Serialize(new { type = "chunk", messageId = noContextMessageId, text = noContextAnswer });
                 await Response.WriteAsync($"data: {payload}\n\n", cancellationToken);
@@ -456,10 +452,11 @@ namespace RagPipeline.API.Controllers
             var finalAnswerString = fullAnswer.ToString();
             var citationsValid = HasValidCitations(finalAnswerString, sources.Count);
             var isLlmAbstention = finalAnswerString.Trim().Equals("The information is not available in the provided context.", StringComparison.OrdinalIgnoreCase);
-            await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = llmSw.ElapsedMilliseconds, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = relevantResults.Count, PromptText = string.Join("\n", context) + "\n" + request.Query, CompletionText = finalAnswerString, IsNoAnswer = isLlmAbstention, CitationsValid = citationsValid, IsSuccess = citationsValid, ErrorMessage = citationsValid ? null : "Generated answer citations could not be verified." }, cancellationToken);
             MarkCitedSources(finalAnswerString, sources);
 
             var assistantMessageId = await _conversationService.AddMessageAsync(currentConversationId, "assistant", finalAnswerString, JsonSerializer.Serialize(sources), cancellationToken);
+
+            await _observabilityService.RecordQueryTelemetryAsync(new RecordQueryTelemetryRequest { KnowledgeBaseId = request.KnowledgeBaseId, ConversationId = currentConversationId, ChatMessageId = assistantMessageId, Query = request.Query, RewrittenQuery = standaloneQuery, RewriteLatencyMs = rewriteSw.ElapsedMilliseconds, RetrievalLatencyMs = retrievalSw.ElapsedMilliseconds, LlmLatencyMs = llmSw.ElapsedMilliseconds, TotalLatencyMs = totalSw.ElapsedMilliseconds, RetrievedChunkCount = relevantResults.Count, PromptText = string.Join("\n", context) + "\n" + request.Query, CompletionText = finalAnswerString, IsNoAnswer = isLlmAbstention, CitationsValid = citationsValid, IsSuccess = citationsValid, ErrorMessage = citationsValid ? null : "Generated answer citations could not be verified." }, cancellationToken);
 
             var sourcesPayload = JsonSerializer.Serialize(new
             {

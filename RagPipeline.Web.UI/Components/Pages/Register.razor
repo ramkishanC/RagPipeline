@@ -1,0 +1,62 @@
+@page "/register"
+@layout AuthLayout
+@using RagPipeline.Application.DTOs.Auth
+
+<PageTitle>Create account</PageTitle>
+
+<div class="auth-card auth-card--wide">
+    <h1 class="auth-card__title">Create your account</h1>
+    <p class="auth-card__subtitle">Get started with RagPipeline in a minute.</p>
+
+    <AlertMessage Variant="AlertVariant.Error" Message="@_errorMessage" />
+
+    @if (_success)
+    {
+        <AlertMessage Variant="AlertVariant.Success">
+            Account created. You can now <a href="login">sign in</a>.
+        </AlertMessage>
+    }
+    else
+    {
+        <EditForm Model="_model" OnValidSubmit="HandleRegisterAsync">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label class="form-label" for="username">Username</label>
+                <InputText id="username" class="form-control" @bind-Value="_model.Username" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="email">Email</label>
+                <InputText id="email" class="form-control" @bind-Value="_model.Email" />
+            </div>
+
+            <div class="row">
+                <div class="col mb-3">
+                    <label class="form-label" for="firstName">First name</label>
+                    <InputText id="firstName" class="form-control" @bind-Value="_model.FirstName" />
+                </div>
+                <div class="col mb-3">
+                    <label class="form-label" for="lastName">Last name</label>
+                    <InputText id="lastName" class="form-control" @bind-Value="_model.LastName" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="password">Password</label>
+                <InputText id="password" type="password" class="form-control" @bind-Value="_model.Password" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100" disabled="@_isBusy">
+                @if (_isBusy)
+                {
+                    <LoadingSpinner Text="Creating account..." />
+                }
+                else
+                {
+                    <span>Create account</span>
+                }
+            </button>
+        </EditForm>
+    }
+</div>

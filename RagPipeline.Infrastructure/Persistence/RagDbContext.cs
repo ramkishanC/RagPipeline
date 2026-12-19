@@ -148,6 +148,7 @@ namespace RagPipeline.Infrastructure.Persistence
                     .OnDelete(DeleteBehavior.Cascade);
 
                 entity.HasIndex(f => new { f.KnowledgeBaseId, f.IsHelpful });
+                entity.HasIndex(f => f.ChatMessageId);
             });
 
             modelBuilder.Entity<RagQueryTelemetry>(entity =>
@@ -164,6 +165,7 @@ namespace RagPipeline.Infrastructure.Persistence
 
                 entity.HasIndex(t => new { t.KnowledgeBaseId, t.CreatedAt });
                 entity.HasIndex(t => new { t.KnowledgeBaseId, t.IsNoAnswer });
+                entity.HasIndex(t => t.ChatMessageId);
             });
         }
     }

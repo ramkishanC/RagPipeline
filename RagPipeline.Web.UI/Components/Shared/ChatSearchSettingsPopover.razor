@@ -1,0 +1,56 @@
+@if (IsOpen)
+{
+    <div class="settings-popover">
+        <div class="settings-popover__field">
+            <label class="form-label" for="settings-category">Category</label>
+            <input id="settings-category" class="form-control" placeholder="Optional" value="@Category" @oninput="HandleCategoryInput" />
+        </div>
+
+        <div class="settings-popover__field">
+            <label class="form-label" for="settings-tags">Tags</label>
+            <input id="settings-tags" class="form-control" placeholder="comma, separated" value="@TagsText" @oninput="HandleTagsInput" />
+        </div>
+
+        <div class="settings-popover__field">
+            <label class="form-label" for="settings-topk">
+                Top K <span class="settings-popover__readout">@TopK</span>
+            </label>
+            <input id="settings-topk" type="range" min="1" max="20" step="1" class="settings-popover__slider"
+                   value="@TopK" @oninput="HandleTopKInput" />
+        </div>
+
+        <div class="settings-popover__field">
+            <label class="form-label" for="settings-vector">
+                Vector Weight <span class="settings-popover__readout">@($"{VectorWeight:0.0}")</span>
+            </label>
+            <input id="settings-vector" type="range" min="0" max="2" step="0.1" class="settings-popover__slider"
+                   value="@VectorWeight" @oninput="HandleVectorWeightInput" />
+        </div>
+
+        <div class="settings-popover__field">
+            <label class="form-label" for="settings-keyword">
+                Keyword Weight <span class="settings-popover__readout">@($"{KeywordWeight:0.0}")</span>
+            </label>
+            <input id="settings-keyword" type="range" min="0" max="2" step="0.1" class="settings-popover__slider"
+                   value="@KeywordWeight" @oninput="HandleKeywordWeightInput" />
+        </div>
+
+        <div class="settings-popover__field">
+            <label class="form-label">Context Window</label>
+            <div class="settings-popover__segmented">
+                @foreach (var value in new[] { 0, 1, 2 })
+                {
+                    <button type="button" class="settings-popover__segment @(ContextWindowSize == value ? "settings-popover__segment--active" : "")"
+                            @onclick="() => SetContextWindowSize(value)">
+                        @value
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="settings-popover__footer">
+            <button type="button" class="settings-popover__reset" @onclick="() => OnReset.InvokeAsync()">Reset Defaults</button>
+            <button type="button" class="btn btn-primary settings-popover__done" @onclick="() => OnClose.InvokeAsync()">Done</button>
+        </div>
+    </div>
+}

@@ -5,6 +5,7 @@ namespace RagPipeline.Domain.Entities
         public Guid Id { get; set; }
         public Guid KnowledgeBaseId { get; set; }
         public Guid? ConversationId { get; set; }
+        public Guid? ChatMessageId { get; set; }
         public string Query { get; set; } = string.Empty;
         public string RewrittenQuery { get; set; } = string.Empty;
         public long RewriteLatencyMs { get; set; }
@@ -14,6 +15,8 @@ namespace RagPipeline.Domain.Entities
         public int RetrievedChunkCount { get; set; }
         public int EstimatedPromptTokens { get; set; }
         public int EstimatedCompletionTokens { get; set; }
+        public string PromptText { get; set; } = string.Empty;
+        public string CompletionText { get; set; } = string.Empty;
         public bool IsNoAnswer { get; set; }
         public bool CitationsValid { get; set; }
         public bool IsSuccess { get; set; }
